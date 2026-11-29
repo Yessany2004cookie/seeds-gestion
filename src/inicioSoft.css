@@ -178,3 +178,24 @@ html[data-fondo="oscuro"] {
 #root .sen .fila { border-bottom: 1px solid var(--sf-guia); }
 #root .sen .fila:last-child { border-bottom: none; }
 #root .sen .titular h2 { color: var(--sf-titulo); }
+
+/* ── Apertura + Ingresos − Gastos = Saldo disponible ── */
+.sp-saldo { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 24px; flex-wrap: wrap; }
+.sp-saldo-pieza { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 120px; text-align: left; }
+.sp-saldo-titulo { font-size: 11px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--sf-suave); }
+.sp-saldo-valor { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 20px; font-weight: 600; color: var(--sf-titulo); white-space: nowrap; }
+.sp-saldo-nota { font-size: 11px; color: var(--sf-suave); }
+.sp-saldo-ing .sp-saldo-valor { color: var(--sf-ing); }
+.sp-saldo-gas .sp-saldo-valor { color: var(--sf-gas); }
+.sp-saldo-op { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 20px; font-weight: 600; color: var(--sf-suave); }
+.sp-saldo-total { background: var(--sf-fondo); border: none; cursor: pointer; font-family: inherit; padding: 10px 14px; }
+.sp-saldo-total.sp-var-bien .sp-saldo-valor, .sp-saldo-total.sp-var-bien .sp-saldo-titulo { color: var(--sf-bien); }
+.sp-saldo-total.sp-var-mal .sp-saldo-valor, .sp-saldo-total.sp-var-mal .sp-saldo-titulo { color: var(--sf-mal); }
+.sp-saldo-total:focus-visible { outline: 2px solid var(--sf-ing); outline-offset: 3px; }
+@media (max-width: 768px) {
+  .sp-saldo { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; }
+  .sp-saldo-pieza { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; grid-column: 1 / -1; }
+  .sp-saldo-op { display: none; }
+  .sp-saldo-valor { font-size: 17px; }
+  .sp-saldo-nota { display: none; }
+}
