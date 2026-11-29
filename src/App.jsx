@@ -1249,6 +1249,26 @@ function Dashboard({data,setPage,loadData,showToast}){
   const meses=[...Array(6)].map((_,k)=>{const d=new Date(hoy.getFullYear(),hoy.getMonth()-5+k,1);const mes=MESES[d.getMonth()];const fin=new Date(d.getFullYear(),d.getMonth()+1,0).toISOString().slice(0,10);
     return {mes,anio:d.getFullYear(),nombre:`${mes} ${d.getFullYear()}`,etiqueta:mes.slice(0,3),fin,...numerosDe(mes,d.getFullYear())};});
   const act=meses[5];
+  // Apertura del mes: dinero en caja y banco con que arrancó el mes.
+  // Parte del efectivo del asiento de apertura (1 nov 2026, Contabilidad) y suma
+  // Ingresos − Gastos de cada mes ya pasado, con el mismo cálculo de arriba.
+  // Solo lectura; si no hay apertura (o el usuario no la puede ver) no se muestra.
+  const[apertura,setApertura]=useState(null);
+  useEffect(()=>{let vivo=true;
+    supabase.from("contab_asientos").select("fecha,anio,mes,contab_lineas(cuenta,debe,haber)").eq("clase","apertura").order("fecha").limit(1)
+      .then(({data:r,error})=>{if(!vivo||error||!r||!r.length)return;const a=r[0];
+        const efe=(a.contab_lineas||[]).filter(l=>l.cuenta==="1.1.01").reduce((t,l)=>t+Number(l.debe)-Number(l.haber),0);
+        setApertura({anio:a.anio,mes:a.mes,efe});});
+    return()=>{vivo=false;};},[]);
+  const saldoMes=(()=>{
+    if(!apertura)return null;
+    const k0=apertura.anio*12+apertura.mes-1, kAct=act.anio*12+MESES.indexOf(act.mes);
+    if(kAct<k0)return null;
+    let ini=apertura.efe;
+    for(let k=k0;k<kAct;k++){const n=numerosDe(MESES[k%12],Math.floor(k/12));ini+=n.ing-n.gas;}
+    return {apertura:ini,ing:act.ing,gas:act.gas,saldo:ini+act.ing-act.gas,
+      desde:`cierre de ${MESES[(kAct+11)%12].toLowerCase()}${kAct===k0?" (Contabilidad → Apertura)":""}`};
+  })();
   const activos=data.alumnos.filter(a=>a.estado==="activo");
   // Alumnos activos al cierre de cada mes (por fecha de ingreso)
   const serieAlumnos=meses.map((m,k)=>k===5?activos.length:activos.filter(a=>!a.fecha_ingreso||a.fecha_ingreso<=m.fin).length);
@@ -1274,7 +1294,7 @@ function Dashboard({data,setPage,loadData,showToast}){
   return(<div>
     {modulos.activo("asistencia")&&<AlertasInactividad data={data} loadData={loadData} showToast={showToast}/>}
     <AvisoNovedadesInicio data={data} setPage={setPage}/>
-    <InicioSoft kpis={kpis} meses={meses} cobros={cobros} secciones={secciones} recientes={recientes} mes={act.nombre} irA={setPage}/>
+    <InicioSoft kpis={kpis} meses={meses} cobros={cobros} secciones={secciones} recientes={recientes} mes={act.nombre} irA={setPage} saldoMes={saldoMes}/>
     <ResumenMesInicio data={data} setPage={setPage} verAlertas={modulos.activo("alertas")}/>
     <ResumenFinanciero data={data}/>
     <div style={card}><h3 style={{fontSize:15,fontWeight:700,color:"#1E293B",margin:"0 0 14px"}}>Acciones rápidas</h3><div style={{display:"flex",flexWrap:"wrap",gap:10}}><button onClick={()=>setPage("alumnos")} style={btn("#2563EB")}><UserPlus size={15}/>Nueva matrícula</button><button onClick={()=>setPage("facturas")} style={btn("#059669")}><FileText size={15}/>Crear cobros</button>{modulos.activo("recordatorios")&&<button onClick={()=>setPage("recordatorios")} style={btn("#7C3AED")}><Bell size={15}/>Recordatorios</button>}</div></div>

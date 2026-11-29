@@ -120,7 +120,40 @@ function Dona({ partes, total }) {
   );
 }
 
-export function InicioSoft({ kpis, meses, cobros, secciones, recientes, mes, irA }) {
+// Apertura + Ingresos − Gastos = Saldo disponible del mes
+function SaldoMes({ s, mes, irA }) {
+  const mesMin = mes.split(" ")[0].toLowerCase();
+  const pieza = (signo, t, v, clase, nota) => (
+    <div className={"sp-saldo-pieza " + (clase || "")}>
+      <span className="sp-saldo-titulo">{signo && <i className="sp-saldo-signo" aria-hidden="true">{signo} </i>}{t}</span>
+      <span className="cifra sp-saldo-valor">{L(v)}</span>
+      <span className="sp-saldo-nota">{nota}</span>
+    </div>
+  );
+  return (
+    <section className="sp-tarjeta sp-saldo" aria-label="Dinero disponible del mes">
+      <div className="sp-saldo-cabeza">
+        <h3>Dinero disponible de {mesMin}</h3>
+        <p>Con cuánto empezó el mes, más lo que entró, menos lo que salió.</p>
+      </div>
+      <div className="sp-saldo-fila">
+        {pieza("", "Apertura del mes (saldo inicial)", s.apertura, "", `Efectivo y banco al ${s.desde}`)}
+        <span className="sp-saldo-op" aria-hidden="true">+</span>
+        {pieza("+", `Ingresos de ${mesMin}`, s.ing, "sp-saldo-ing", "Lo que entró en el mes")}
+        <span className="sp-saldo-op" aria-hidden="true">−</span>
+        {pieza("−", `Gastos de ${mesMin}`, s.gas, "sp-saldo-gas", "Lo que salió en el mes")}
+        <span className="sp-saldo-op" aria-hidden="true">=</span>
+        <button type="button" className={"sp-saldo-pieza sp-saldo-total sp-hundido " + (s.saldo >= 0 ? "sp-var-bien" : "sp-var-mal")} onClick={() => irA("c_flujo")} title="Ver flujo de efectivo">
+          <span className="sp-saldo-titulo"><i className="sp-saldo-signo" aria-hidden="true">= </i>Saldo disponible</span>
+          <span className="cifra sp-saldo-valor">{L(s.saldo)}</span>
+          <span className="sp-saldo-nota">{s.saldo >= 0 ? "Lo que queda en caja y banco hoy" : "Faltaría dinero en caja y banco"}</span>
+        </button>
+      </div>
+    </section>
+  );
+}
+
+export function InicioSoft({ kpis, meses, cobros, secciones, recientes, mes, irA, saldoMes }) {
   const totalCobros = cobros.reduce((s, p) => s + p.n, 0);
   const maxSec = Math.max(...secciones.map((s) => s.n), 1);
   return (
@@ -133,6 +166,7 @@ export function InicioSoft({ kpis, meses, cobros, secciones, recientes, mes, irA
       </div>
 
       <div className="sp-kpis">{kpis.map((k) => <Kpi key={k.l} k={k} irA={irA} />)}</div>
+      {saldoMes && <SaldoMes s={saldoMes} mes={mes} irA={irA} />}
 
       <div className="sp-fila sp-fila-graficas">
         <section className="sp-tarjeta sp-panel">
