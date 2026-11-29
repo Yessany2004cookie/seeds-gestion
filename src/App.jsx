@@ -1267,7 +1267,7 @@ function Dashboard({data,setPage,loadData,showToast}){
     let ini=apertura.efe;
     for(let k=k0;k<kAct;k++){const n=numerosDe(MESES[k%12],Math.floor(k/12));ini+=n.ing-n.gas;}
     return {apertura:ini,ing:act.ing,gas:act.gas,saldo:ini+act.ing-act.gas,
-      desde:kAct===k0?"Saldos de apertura en Contabilidad":`Cierre de ${MESES[(kAct+11)%12].toLowerCase()}`};
+      desde:`cierre de ${MESES[(kAct+11)%12].toLowerCase()}${kAct===k0?" (Contabilidad → Apertura)":""}`};
   })();
   const activos=data.alumnos.filter(a=>a.estado==="activo");
   // Alumnos activos al cierre de cada mes (por fecha de ingreso)

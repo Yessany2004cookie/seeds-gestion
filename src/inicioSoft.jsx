@@ -123,26 +123,32 @@ function Dona({ partes, total }) {
 // Apertura + Ingresos − Gastos = Saldo disponible del mes
 function SaldoMes({ s, mes, irA }) {
   const mesMin = mes.split(" ")[0].toLowerCase();
-  const pieza = (t, v, clase, nota) => (
+  const pieza = (signo, t, v, clase, nota) => (
     <div className={"sp-saldo-pieza " + (clase || "")}>
-      <span className="sp-saldo-titulo">{t}</span>
+      <span className="sp-saldo-titulo">{signo && <i className="sp-saldo-signo" aria-hidden="true">{signo} </i>}{t}</span>
       <span className="cifra sp-saldo-valor">{L(v)}</span>
-      {nota && <span className="sp-saldo-nota">{nota}</span>}
+      <span className="sp-saldo-nota">{nota}</span>
     </div>
   );
   return (
     <section className="sp-tarjeta sp-saldo" aria-label="Dinero disponible del mes">
-      {pieza(`Apertura de ${mesMin}`, s.apertura, "", s.desde)}
-      <span className="sp-saldo-op" aria-hidden="true">+</span>
-      {pieza("Ingresos", s.ing, "sp-saldo-ing")}
-      <span className="sp-saldo-op" aria-hidden="true">−</span>
-      {pieza("Gastos", s.gas, "sp-saldo-gas")}
-      <span className="sp-saldo-op" aria-hidden="true">=</span>
-      <button type="button" className={"sp-saldo-pieza sp-saldo-total sp-hundido " + (s.saldo >= 0 ? "sp-var-bien" : "sp-var-mal")} onClick={() => irA("c_flujo")} title="Ver flujo de efectivo">
-        <span className="sp-saldo-titulo">Saldo disponible</span>
-        <span className="cifra sp-saldo-valor">{L(s.saldo)}</span>
-        <span className="sp-saldo-nota">{s.saldo >= 0 ? "Lo que queda en caja y banco" : "Faltaría dinero"}</span>
-      </button>
+      <div className="sp-saldo-cabeza">
+        <h3>Dinero disponible de {mesMin}</h3>
+        <p>Con cuánto empezó el mes, más lo que entró, menos lo que salió.</p>
+      </div>
+      <div className="sp-saldo-fila">
+        {pieza("", "Apertura del mes (saldo inicial)", s.apertura, "", `Efectivo y banco al ${s.desde}`)}
+        <span className="sp-saldo-op" aria-hidden="true">+</span>
+        {pieza("+", `Ingresos de ${mesMin}`, s.ing, "sp-saldo-ing", "Lo que entró en el mes")}
+        <span className="sp-saldo-op" aria-hidden="true">−</span>
+        {pieza("−", `Gastos de ${mesMin}`, s.gas, "sp-saldo-gas", "Lo que salió en el mes")}
+        <span className="sp-saldo-op" aria-hidden="true">=</span>
+        <button type="button" className={"sp-saldo-pieza sp-saldo-total sp-hundido " + (s.saldo >= 0 ? "sp-var-bien" : "sp-var-mal")} onClick={() => irA("c_flujo")} title="Ver flujo de efectivo">
+          <span className="sp-saldo-titulo"><i className="sp-saldo-signo" aria-hidden="true">= </i>Saldo disponible</span>
+          <span className="cifra sp-saldo-valor">{L(s.saldo)}</span>
+          <span className="sp-saldo-nota">{s.saldo >= 0 ? "Lo que queda en caja y banco hoy" : "Faltaría dinero en caja y banco"}</span>
+        </button>
+      </div>
     </section>
   );
 }

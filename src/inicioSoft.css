@@ -180,9 +180,14 @@ html[data-fondo="oscuro"] {
 #root .sen .titular h2 { color: var(--sf-titulo); }
 
 /* ── Apertura + Ingresos − Gastos = Saldo disponible ── */
-.sp-saldo { display: flex; align-items: center; gap: 14px; padding: 14px 18px; margin-bottom: 24px; flex-wrap: wrap; }
-.sp-saldo-pieza { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 120px; text-align: left; }
-.sp-saldo-titulo { font-size: 11px; font-weight: 700; letter-spacing: .8px; text-transform: uppercase; color: var(--sf-suave); }
+.sp-saldo { padding: 16px 18px; margin-bottom: 24px; }
+.sp-saldo-cabeza { margin-bottom: 12px; }
+.sp-saldo-cabeza h3 { font-family: var(--letra-titulo); font-size: 15px; font-weight: 600; color: var(--sf-titulo); margin: 0; }
+.sp-saldo-cabeza p { font-size: 12px; color: var(--sf-suave); margin: 2px 0 0; }
+.sp-saldo-fila { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.sp-saldo-pieza { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 130px; text-align: left; }
+.sp-saldo-titulo { font-size: 11px; font-weight: 700; letter-spacing: .6px; text-transform: uppercase; color: var(--sf-suave); }
+.sp-saldo-signo { font-style: normal; display: none; }
 .sp-saldo-valor { font-family: "IBM Plex Mono", ui-monospace, monospace; font-size: 20px; font-weight: 600; color: var(--sf-titulo); white-space: nowrap; }
 .sp-saldo-nota { font-size: 11px; color: var(--sf-suave); }
 .sp-saldo-ing .sp-saldo-valor { color: var(--sf-ing); }
@@ -193,9 +198,11 @@ html[data-fondo="oscuro"] {
 .sp-saldo-total.sp-var-mal .sp-saldo-valor, .sp-saldo-total.sp-var-mal .sp-saldo-titulo { color: var(--sf-mal); }
 .sp-saldo-total:focus-visible { outline: 2px solid var(--sf-ing); outline-offset: 3px; }
 @media (max-width: 768px) {
-  .sp-saldo { display: grid; grid-template-columns: 1fr auto; gap: 8px 10px; }
-  .sp-saldo-pieza { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 8px; grid-column: 1 / -1; }
+  .sp-saldo-fila { display: grid; grid-template-columns: 1fr; gap: 10px; }
   .sp-saldo-op { display: none; }
-  .sp-saldo-valor { font-size: 17px; }
-  .sp-saldo-nota { display: none; }
+  .sp-saldo-signo { display: inline; }
+  .sp-saldo-pieza { display: grid; grid-template-columns: 1fr auto; column-gap: 10px; row-gap: 2px; }
+  .sp-saldo-titulo { grid-column: 1; grid-row: 1; }
+  .sp-saldo-valor { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 17px; }
+  .sp-saldo-nota { grid-column: 1; grid-row: 2; }
 }
