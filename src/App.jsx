@@ -1283,13 +1283,35 @@ function Dashboard({data,setPage,loadData,showToast}){
         const efe=(a.contab_lineas||[]).filter(l=>l.cuenta==="1.1.01").reduce((t,l)=>t+Number(l.debe)-Number(l.haber),0);
         setApertura({anio:a.anio,mes:a.mes,efe});});
     return()=>{vivo=false;};},[]);
+  // Pagos que corresponden a un mes ANTERIOR a la apertura pero que se pagaron
+  // después (ej. luz de octubre pagada en diciembre). La apertura ya no los
+  // incluye y ningún mes desde la apertura los cuenta, así que se suman en el
+  // mes en que de verdad se pagaron. Así Inicio cuadra con la caja de Finanzas.
+  const atrasadosDeApertura=(k0)=>{
+    const kFecha=(f)=>{const [y,m]=String(f||"").split("-").map(Number);return y&&m?y*12+m-1:null;};
+    const kAsig=(mes,fecha,anioR)=>{const a=anioAsignado(fecha,mes,anioR);return mes&&a?a*12+MESES.indexOf(mes):null;};
+    const r={};const sumar=(kf,campo,v)=>{if(kf==null||!v)return;(r[kf]=r[kf]||{ing:0,gas:0})[campo]+=v;};
+    const antes=(ka,kf)=>ka!=null&&kf!=null&&ka<k0&&kf>=k0;
+    const ingAt=(x,fecha,v)=>{const kf=kFecha(fecha);if(antes(kAsig(mesIngreso(x),fecha,x.anio_correspondiente),kf))sumar(kf,"ing",v);};
+    const gasAt=(g,v)=>{const kf=kFecha(g.fecha);if(antes(kAsig(mesGasto(g),g.fecha,g.anio_correspondiente),kf))sumar(kf,"gas",v);};
+    data.facturas.filter(f=>f.tipo_factura==="comprobante").forEach(f=>ingAt(f,f.fecha_pago||f.fecha_emision,(Number(f.monto_total)||0)+moraCobrada(f)));
+    (data.ventas_material||[]).filter(v=>v.estado==="pagado").forEach(v=>{const fe=v.fecha_pago||v.fecha_venta;const kf=kFecha(fe);
+      if(antes(kAsig(mesIngreso(v),fe,v.anio_correspondiente),kf)){sumar(kf,"ing",Number(v.precio_venta)||0);sumar(kf,"gas",(Number(v.precio_venta)||0)-(Number(v.ganancia)||0));}});
+    (data.cobros_graduacion||[]).filter(gradCuenta).forEach(v=>ingAt(v,v.fecha_pago||v.fecha_venta,gradRecibido(v)));
+    (data.otros_ingresos||[]).forEach(i=>ingAt(i,i.fecha_pago||i.fecha,Number(i.monto)||0));
+    data.gastos.forEach(g=>gasAt(g,Number(g.monto)||0));
+    (data.gastos_graduacion||[]).forEach(g=>gasAt(g,Number(g.monto)||0));
+    return r;
+  };
   const saldoMes=(()=>{
     if(!apertura)return null;
     const k0=apertura.anio*12+apertura.mes-1, kAct=act.anio*12+MESES.indexOf(act.mes);
     if(kAct<k0)return null;
+    const at=atrasadosDeApertura(k0);const atK=(k)=>at[k]||{ing:0,gas:0};
     let ini=apertura.efe;
-    for(let k=k0;k<kAct;k++){const n=numerosDe(MESES[k%12],Math.floor(k/12));ini+=n.ing-n.gas;}
-    return {apertura:ini,ing:act.ing,gas:act.gas,saldo:ini+act.ing-act.gas,
+    for(let k=k0;k<kAct;k++){const n=numerosDe(MESES[k%12],Math.floor(k/12));ini+=n.ing+atK(k).ing-n.gas-atK(k).gas;}
+    const ing=act.ing+atK(kAct).ing, gas=act.gas+atK(kAct).gas;
+    return {apertura:ini,ing,gas,saldo:ini+ing-gas,atrasIng:atK(kAct).ing,atrasGas:atK(kAct).gas,
       desde:`cierre de ${MESES[(kAct+11)%12].toLowerCase()}${kAct===k0?" (Contabilidad → Apertura)":""}`,esActual};
   })();
   // Antes de la apertura registrada no hay saldo inicial que mostrar
