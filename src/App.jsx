@@ -1264,8 +1264,12 @@ function Dashboard({data,setPage,loadData,showToast}){
     const pend=cobros.filter(f=>f.estado==="pendiente"||f.estado==="parcial").length;
     return {ing,gas,cobros,pend};
   };
-  // Últimos 6 meses, del más viejo al actual
-  const meses=[...Array(6)].map((_,k)=>{const d=new Date(hoy.getFullYear(),hoy.getMonth()-5+k,1);const mes=MESES[d.getMonth()];const fin=new Date(d.getFullYear(),d.getMonth()+1,0).toISOString().slice(0,10);
+  // Mes que se está viendo: 0 = mes actual (por defecto), 1 = mes pasado, etc.
+  const[atras,setAtras]=useState(0);
+  const opcionesMes=[...Array(12)].map((_,k)=>{const d=new Date(hoy.getFullYear(),hoy.getMonth()-k,1);return {atras:k,nombre:`${MESES[d.getMonth()]} ${d.getFullYear()}`};});
+  const esActual=atras===0;
+  // Seis meses que terminan en el mes elegido, del más viejo al elegido
+  const meses=[...Array(6)].map((_,k)=>{const d=new Date(hoy.getFullYear(),hoy.getMonth()-atras-5+k,1);const mes=MESES[d.getMonth()];const fin=new Date(d.getFullYear(),d.getMonth()+1,0).toISOString().slice(0,10);
     return {mes,anio:d.getFullYear(),nombre:`${mes} ${d.getFullYear()}`,etiqueta:mes.slice(0,3),fin,...numerosDe(mes,d.getFullYear())};});
   const act=meses[5];
   // Apertura del mes: dinero en caja y banco con que arrancó el mes.
@@ -1286,18 +1290,21 @@ function Dashboard({data,setPage,loadData,showToast}){
     let ini=apertura.efe;
     for(let k=k0;k<kAct;k++){const n=numerosDe(MESES[k%12],Math.floor(k/12));ini+=n.ing-n.gas;}
     return {apertura:ini,ing:act.ing,gas:act.gas,saldo:ini+act.ing-act.gas,
-      desde:`cierre de ${MESES[(kAct+11)%12].toLowerCase()}${kAct===k0?" (Contabilidad → Apertura)":""}`};
+      desde:`cierre de ${MESES[(kAct+11)%12].toLowerCase()}${kAct===k0?" (Contabilidad → Apertura)":""}`,esActual};
   })();
+  // Antes de la apertura registrada no hay saldo inicial que mostrar
+  const sinApertura=!!apertura&&!saldoMes;
   const activos=data.alumnos.filter(a=>a.estado==="activo");
-  // Alumnos activos al cierre de cada mes (por fecha de ingreso)
-  const serieAlumnos=meses.map((m,k)=>k===5?activos.length:activos.filter(a=>!a.fecha_ingreso||a.fecha_ingreso<=m.fin).length);
-  const pendTotal=data.facturas.filter(f=>(f.estado==="pendiente"||f.estado==="parcial")&&(f.tipo_factura||"cobro")==="cobro").length;
+  // Alumnos activos al cierre de cada mes: ya habían ingresado y no se habían dado de baja
+  const activosAl=(fin)=>data.alumnos.filter(a=>(!a.fecha_ingreso||a.fecha_ingreso<=fin)&&(a.estado==="activo"||(a.estado==="inactivo"&&a.fecha_baja&&a.fecha_baja>fin))).length;
+  const serieAlumnos=meses.map((m,k)=>k===5&&esActual?activos.length:activosAl(m.fin));
+  const pendTotal=esActual?data.facturas.filter(f=>(f.estado==="pendiente"||f.estado==="parcial")&&(f.tipo_factura||"cobro")==="cobro").length:act.pend;
   const Lm=(v)=>`L ${Math.round(v).toLocaleString("es-HN")}`;
   const kpis=[
-    {l:"Alumnos activos",v:activos.length,serie:serieAlumnos,p:"alumnos"},
+    {l:esActual?"Alumnos activos":`Alumnos al cierre`,v:serieAlumnos[5],serie:serieAlumnos,p:"alumnos"},
     {l:`Ingresos ${act.mes.toLowerCase()}`,v:Lm(act.ing),serie:meses.map(m=>m.ing),p:"finanzas"},
     {l:`Gastos ${act.mes.toLowerCase()}`,v:Lm(act.gas),serie:meses.map(m=>m.gas),p:"finanzas",subirEsBueno:false},
-    {l:"Cobros pendientes",v:pendTotal,serie:meses.map(m=>m.pend),p:"facturas",subirEsBueno:false},
+    {l:esActual?"Cobros pendientes":`Pendientes de ${act.mes.toLowerCase()}`,v:pendTotal,serie:meses.map(m=>m.pend),p:"facturas",subirEsBueno:false},
   ];
   const cm=act.cobros;
   const cobros=[
@@ -1308,12 +1315,15 @@ function Dashboard({data,setPage,loadData,showToast}){
   const secciones=data.secciones.filter(s=>s.activa!==false).map(s=>({nombre:s.nombre,n:activos.filter(a=>a.seccion_id===s.id).length})).filter(s=>s.n>0).sort((a,b)=>b.n-a.n).slice(0,4);
   const nombreAl=Object.fromEntries(data.alumnos.map(a=>[a.id,a.nombre]));
   const fmtF=(f)=>{if(!f)return"—";const[y,m,d]=String(f).slice(0,10).split("-");return `${d}/${m}/${y}`;};
-  const recientes=data.facturas.filter(f=>f.tipo_factura==="comprobante").sort((a,b)=>String(b.fecha_pago||b.fecha_emision||"").localeCompare(String(a.fecha_pago||a.fecha_emision||""))||String(b.created_at||"").localeCompare(String(a.created_at||""))).slice(0,5)
+  // Pagos recientes: en el mes actual, los últimos; en un mes pasado, los últimos de ese mes
+  const ymAct=`${act.anio}-${String(MESES.indexOf(act.mes)+1).padStart(2,"0")}`;
+  const recientes=data.facturas.filter(f=>f.tipo_factura==="comprobante"&&(esActual||String(f.fecha_pago||f.fecha_emision||"").slice(0,7)===ymAct)).sort((a,b)=>String(b.fecha_pago||b.fecha_emision||"").localeCompare(String(a.fecha_pago||a.fecha_emision||""))||String(b.created_at||"").localeCompare(String(a.created_at||""))).slice(0,5)
     .map(f=>({id:f.id,numero:f.numero_factura||"—",alumno:nombreAl[f.alumno_id]||"—",mes:f.mes_correspondiente,fecha:fmtF(f.fecha_pago||f.fecha_emision),monto:(Number(f.monto_total)||0)+moraCobrada(f)}));
   return(<div>
     {modulos.activo("asistencia")&&<AlertasInactividad data={data} loadData={loadData} showToast={showToast}/>}
     <AvisoNovedadesInicio data={data} setPage={setPage}/>
-    <InicioSoft kpis={kpis} meses={meses} cobros={cobros} secciones={secciones} recientes={recientes} mes={act.nombre} irA={setPage} saldoMes={saldoMes}/>
+    <InicioSoft kpis={kpis} meses={meses} cobros={cobros} secciones={secciones} recientes={recientes} mes={act.nombre} irA={setPage} saldoMes={saldoMes} sinApertura={sinApertura}
+      opcionesMes={opcionesMes} atras={atras} setAtras={setAtras}/>
     <ResumenMesInicio data={data} setPage={setPage} verAlertas={modulos.activo("alertas")}/>
     <ResumenFinanciero data={data}/>
     <div style={card}><h3 style={{fontSize:15,fontWeight:700,color:"#1E293B",margin:"0 0 14px"}}>Acciones rápidas</h3><div style={{display:"flex",flexWrap:"wrap",gap:10}}><button onClick={()=>setPage("alumnos")} style={btn("#2563EB")}><UserPlus size={15}/>Nueva matrícula</button><button onClick={()=>setPage("facturas")} style={btn("#059669")}><FileText size={15}/>Crear cobros</button>{modulos.activo("recordatorios")&&<button onClick={()=>setPage("recordatorios")} style={btn("#7C3AED")}><Bell size={15}/>Recordatorios</button>}</div></div>

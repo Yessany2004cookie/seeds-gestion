@@ -144,16 +144,31 @@ function SaldoMes({ s, mes, irA }) {
         {pieza("−", `Gastos de ${mesMin}`, s.gas, "sp-saldo-gas", "Lo que salió en el mes")}
         <span className="sp-saldo-op" aria-hidden="true">=</span>
         <button type="button" className={"sp-saldo-pieza sp-saldo-total sp-hundido " + (s.saldo >= 0 ? "sp-var-bien" : "sp-var-mal")} onClick={() => irA("c_flujo")} title="Ver flujo de efectivo">
-          <span className="sp-saldo-titulo"><i className="sp-saldo-signo" aria-hidden="true">= </i>Saldo disponible</span>
+          <span className="sp-saldo-titulo"><i className="sp-saldo-signo" aria-hidden="true">= </i>{s.esActual ? "Saldo disponible" : "Saldo al cierre"}</span>
           <span className="cifra sp-saldo-valor">{L(s.saldo)}</span>
-          <span className="sp-saldo-nota">{s.saldo >= 0 ? "Lo que queda en caja y banco hoy" : "Faltaría dinero en caja y banco"}</span>
+          <span className="sp-saldo-nota">{s.saldo < 0 ? "Faltaría dinero en caja y banco" : s.esActual ? "Lo que queda en caja y banco hoy" : `Con lo que cerró ${mesMin}`}</span>
         </button>
       </div>
     </section>
   );
 }
 
-export function InicioSoft({ kpis, meses, cobros, secciones, recientes, mes, irA, saldoMes }) {
+// Selector de mes: flechas para ir un mes atrás o adelante y lista de los últimos 12 meses
+function SelectorMes({ opciones, atras, setAtras }) {
+  const max = opciones.length - 1;
+  return (
+    <div className="sp-selmes" role="group" aria-label="Elegir mes">
+      <button type="button" className="sp-ver sp-selmes-flecha" onClick={() => setAtras(Math.min(atras + 1, max))} disabled={atras >= max} aria-label="Mes anterior" title="Mes anterior">‹</button>
+      <select className="sp-selmes-lista" value={atras} onChange={(e) => setAtras(Number(e.target.value))} aria-label="Mes a mostrar">
+        {opciones.map((o) => <option key={o.atras} value={o.atras}>{o.nombre}{o.atras === 0 ? " (actual)" : ""}</option>)}
+      </select>
+      <button type="button" className="sp-ver sp-selmes-flecha" onClick={() => setAtras(Math.max(atras - 1, 0))} disabled={atras === 0} aria-label="Mes siguiente" title="Mes siguiente">›</button>
+      {atras > 0 && <button type="button" className="sp-ver sp-selmes-hoy" onClick={() => setAtras(0)}>Mes actual</button>}
+    </div>
+  );
+}
+
+export function InicioSoft({ kpis, meses, cobros, secciones, recientes, mes, irA, saldoMes, sinApertura, opcionesMes, atras = 0, setAtras }) {
   const totalCobros = cobros.reduce((s, p) => s + p.n, 0);
   const maxSec = Math.max(...secciones.map((s) => s.n), 1);
   return (
@@ -161,12 +176,14 @@ export function InicioSoft({ kpis, meses, cobros, secciones, recientes, mes, irA
       <div className="sp-encabezado">
         <div>
           <div className="sp-eyebrow">Panorama de la escuela</div>
-          <h2 className="sp-titulo">{mes}</h2>
+          <h2 className="sp-titulo">{mes}{atras > 0 && <span className="sp-pasado">mes cerrado</span>}</h2>
         </div>
+        {opcionesMes && setAtras && <SelectorMes opciones={opcionesMes} atras={atras} setAtras={setAtras} />}
       </div>
 
       <div className="sp-kpis">{kpis.map((k) => <Kpi key={k.l} k={k} irA={irA} />)}</div>
       {saldoMes && <SaldoMes s={saldoMes} mes={mes} irA={irA} />}
+      {sinApertura && <div className="sp-tarjeta sp-saldo sp-saldo-sin">El dinero disponible se muestra desde el mes de la apertura en Contabilidad.</div>}
 
       <div className="sp-fila sp-fila-graficas">
         <section className="sp-tarjeta sp-panel">
@@ -204,10 +221,10 @@ export function InicioSoft({ kpis, meses, cobros, secciones, recientes, mes, irA
         </section>
         <section className="sp-tarjeta sp-panel">
           <div className="sp-panel-cabeza">
-            <h3>Pagos recientes</h3>
+            <h3>{atras > 0 ? `Pagos de ${mes.split(" ")[0].toLowerCase()}` : "Pagos recientes"}</h3>
             <button type="button" className="sp-ver" onClick={() => irA("historial")}>Ver</button>
           </div>
-          {recientes.length === 0 && <div className="sp-vacio">Todavía no hay pagos registrados.</div>}
+          {recientes.length === 0 && <div className="sp-vacio">{atras > 0 ? "No hay pagos registrados en ese mes." : "Todavía no hay pagos registrados."}</div>}
           {recientes.length > 0 && (
             <table className="sp-tabla" data-tarjetas="no">
               <thead><tr><th>Comprobante</th><th>Alumno</th><th className="sp-ocultar">Mes</th><th className="sp-ocultar">Fecha</th><th className="sp-der">Monto</th></tr></thead>
