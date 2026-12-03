@@ -161,10 +161,10 @@ export function Hoja({ columnas, filas, pie, minWidth = 460, sangria = true }) {
       <colgroup><col style={{ width: 34 }} />{columnas.map((c, i) => <col key={i} style={c.ancho ? { width: c.ancho } : undefined} />)}</colgroup>
       <thead><tr className="le"><th />{columnas.map((c, i) => <th key={i}>{LETRAS[i]}</th>)}</tr></thead>
       <tbody>
-        <tr className="cab"><td className="rn">{n++}</td>{columnas.map((c, i) => <td key={i} className={c.num || c.pct ? "num" : ""}>{c.t}</td>)}</tr>
+        <tr className="cab"><td className="rn">{n++}</td>{columnas.map((c, i) => <td key={i} className={c.num || c.pct || c.ent ? "num" : ""}>{c.t}</td>)}</tr>
         {filas.map((f, j) => <tr key={j} className={(f.tipo || "it") + (f.onClick ? " click" : "")} onClick={f.onClick}>
           <td className="rn">{n++}</td>
-          {columnas.map((c, i) => <td key={i} className={(i === 0 && sangria ? "c1 " : "") + (c.num || c.pct ? "num" : "")} style={f.color && (c.num || f.tipo === "gran") ? { color: f.color } : undefined}>{f.tipo === "vacia" ? "" : celda(c, (f.c || [])[i])}</td>)}
+          {columnas.map((c, i) => <td key={i} className={(i === 0 && sangria ? "c1 " : "") + (c.num || c.pct || c.ent ? "num" : "")} style={f.color && (c.num || f.tipo === "gran") ? { color: f.color } : undefined}>{f.tipo === "vacia" ? "" : celda(c, (f.c || [])[i])}</td>)}
         </tr>)}
       </tbody>
     </table></div>
