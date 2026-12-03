@@ -21,6 +21,7 @@ import { RespaldosAutomaticos } from "./respaldosAuto";
 import { MarketingApp, MarketingPanel } from "./marketing";
 import { AvisoNovedadesInicio } from "./marketingNovedades";
 import { ResumenMatricula, EncuestasDesercion, EnviarEncuesta, useEncuestas, encuestaDeAlumno } from "./desercion";
+import { deudoresDelMes } from "./deudoresMes";
 import { useMarca, LogoEditable, TextoEditable, guardarMarca, guardarEtiqueta, mostrarPestana, ocultarPestana, ConfirmarConClave, PersonalizarPanel, ClaveSeguridadPanel, PESTANAS_FIJAS } from "./marca";
 import { DocenteApp, PESTANAS_DOCENTE, PantallaMensaje, AdminDocentesPage, AccesoDocente, useAccesosDocentes, AvisoActivarModulo, AlertasInactividad } from "./docentes";
 import {
@@ -2652,7 +2653,7 @@ function FinanzasPage({data,loadData,showToast,sucursalActiva}){
     return{cxpP,quedaHoy:cajaHoy-totRentasPend-totCxp,deuda,meses};
   })();
   // ── PDF del cierre de mes (formal, para compartir) ──
-  const[pdfListo,setPdfListo]=useState(null);const[generandoPdf,setGenerandoPdf]=useState(false);const[pdfCierreMes,setPdfCierreMes]=useState(null);
+  const[pdfListo,setPdfListo]=useState(null);const[generandoPdf,setGenerandoPdf]=useState(false);const[pdfCierreMes,setPdfCierreMes]=useState(null);const[verDeud,setVerDeud]=useState({});
   const documentoCierre=(mes)=>{
     const L=(n)=>`L ${(Math.round((Number(n)||0)*100)/100).toLocaleString("es-HN",{minimumFractionDigits:2,maximumFractionDigits:2})}`;
     const Ln=(n)=>n<0?`(${L(Math.abs(n))})`:L(n);
@@ -2665,6 +2666,13 @@ function FinanzasPage({data,loadData,showToast,sucursalActiva}){
     const filasS=ORD_S.filter(k=>c.sal[k]>0).map(k=>`<tr><td class="i">${k}</td><td class="r">(${L(c.sal[k])})</td></tr>`).join("")||`<tr><td class="i muted" colspan="2">Sin salidas</td></tr>`;
     const pend=[...rentasPend.filter(x=>MESES.indexOf(x.mes)<=im).map(x=>({d:`Renta del local`,m:x.mes,v:x.monto})),...cxpPendientes(data).filter(x=>MESES.indexOf(x.mes_correspondiente)<=im).map(x=>({d:x.descripcion,m:x.mes_correspondiente,v:Number(x.monto)||0}))];
     const totPend=pend.reduce((s,x)=>s+x.v,0);const final=c.saldo-totPend;
+    const dd=deudoresDelMes(data,mes,ANIO_ACTUAL);const P1=(n)=>`${(Number(n)||0).toFixed(1)}%`;
+    const tablaDeud=dd.total.padres?`<h2>4. Padres que deben ${mes}</h2>
+      <table><thead><tr><th>Sección</th><th class="r">Padres</th><th class="r">Deben</th><th class="r">% que debe</th><th class="r">Cuánto deben</th></tr></thead><tbody>
+        ${dd.secciones.map(x=>`<tr><td>${esc(x.nombre)}</td><td class="r">${x.padres}</td><td class="r">${x.deudores}</td><td class="r${x.deudores?" rojo":""}">${P1(x.pct)}</td><td class="r${x.deudores?" rojo":""}">${x.deudores?L(x.monto):"Al día"}</td></tr>`).join("")}
+        <tr class="tot"><td>Toda la escuela</td><td class="r">${dd.total.padres}</td><td class="r">${dd.total.deudores}</td><td class="r">${P1(dd.total.pct)}</td><td class="r ${dd.total.deudores?"rojo":"verde"}">${L(dd.total.monto)}</td></tr>
+      </tbody></table>
+      <div class="nota">${dd.total.deudores?`${dd.total.deudores} de ${dd.total.padres} padres (${P1(dd.total.pct)}) no han pagado la mensualidad de ${mes}; entre todos deben ${L(dd.total.monto)}.`:`Todos los padres pagaron la mensualidad de ${mes}.`} Estado al ${new Date().toLocaleDateString("es-HN",{day:"numeric",month:"long",year:"numeric"})}.</div>`:"";
     const TL={salario:"Salario",renta:"Renta",otro:"Gasto",comision:"Comisión",deuda:"Pago de deuda"};
     const det=[...data.gastos.filter(g=>enMesFecha(g.fecha,mes,ANIO_ACTUAL)).map(g=>({f:g.fecha,d:g.descripcion,t:TL[g.tipo]||"Gasto",m:mesGasto(g),v:Number(g.monto)||0})),
       ...(data.gastos_graduacion||[]).filter(g=>enMesFecha(g.fecha,mes,ANIO_ACTUAL)).map(g=>({f:g.fecha,d:g.descripcion,t:"Graduación",m:mesGasto(g),v:Number(g.monto)||0}))]
@@ -2767,9 +2775,11 @@ function FinanzasPage({data,loadData,showToast,sucursalActiva}){
       </tbody></table>
       <div class="nota">${final>=0?`Después de pagar lo pendiente quedan ${L(final)} disponibles.`:`El dinero en caja no alcanza para cubrir lo que se debe; faltan ${L(Math.abs(final))}, que se cubrirán con los ingresos del mes siguiente.`}</div>
 
+      ${tablaDeud}
+
       ${notaGrad}
 
-      ${det.length?`<h2>4. Detalle de pagos realizados en ${mes}</h2>
+      ${det.length?`<h2>${dd.total.padres?5:4}. Detalle de pagos realizados en ${mes}</h2>
       <table><thead><tr><th>Fecha</th><th>Descripción</th><th>Tipo</th><th class="r">Monto</th></tr></thead><tbody>${filasDet}
         <tr class="sub"><td colspan="3">Total pagado</td><td class="r">${L(det.reduce((s,x)=>s+x.v,0))}</td></tr></tbody></table>
       <div class="muted" style="margin-top:4px">El total de salidas de caja incluye además el costo de materiales vendidos.</div>`:""}
@@ -2888,6 +2898,25 @@ function FinanzasPage({data,loadData,showToast,sucursalActiva}){
               {pend.map(x=>fila(`Por pagar: ${x.t}`,`(${Lc(x.monto)})`,{c:"#9A3412"}))}
               {fila(libre>=0?"Libre después de pagarlo":"Falta para pagarlo",Lc(Math.abs(libre)),{b:true,c:libre>=0?"#059669":"#DC2626"})}
             </div>:<div style={{marginTop:6,fontSize:11,color:"#059669",fontWeight:700,textAlign:"right"}}>✓ Sin deudas pendientes de este mes</div>}
+            {(()=>{const dd=deudoresDelMes(data,mes,ANIO_ACTUAL);const t=dd.total;if(!t.padres)return null;const ab=!!verDeud[mes];const P1=(n)=>`${n.toFixed(1)}%`;const L0=(n)=>`L ${Math.round(n).toLocaleString("es-HN")}`;const ROJ="#C0504D",VER="#2F8A5F";const col=t.deudores?ROJ:VER;
+              const cifra={fontFamily:"var(--letra-cifra)",fontVariantNumeric:"tabular-nums",whiteSpace:"nowrap",textAlign:"right"};
+              return(<div style={{marginTop:8,borderRadius:10,border:"1px solid var(--borde, #E2E8F0)",padding:"8px 10px",fontSize:12}}>
+                <button type="button" onClick={()=>setVerDeud(v=>({...v,[mes]:!ab}))} aria-expanded={ab} title={ab?"Ocultar secciones":"Ver por sección"} style={{all:"unset",cursor:"pointer",display:"block",width:"100%",boxSizing:"border-box"}}>
+                  <div style={{display:"flex",justifyContent:"space-between",gap:8,fontWeight:700}}><span>{ab?"▾":"▸"} Padres que deben</span><span style={{fontSize:10.5,fontWeight:600,opacity:.65}}>{ab?"ocultar":"ver por sección"}</span></div>
+                  <div style={{display:"flex",justifyContent:"space-between",alignItems:"baseline",gap:8,marginTop:3}}>
+                    <span style={{...cifra,color:col,fontWeight:600,fontSize:13}}>{t.deudores} de {t.padres} · {P1(t.pct)}</span>
+                    <span style={{...cifra,color:col,fontWeight:700,fontSize:13}}>{L0(t.monto)}</span>
+                  </div>
+                </button>
+                {ab&&<div style={{display:"grid",gridTemplateColumns:"minmax(0,1fr) auto auto auto",columnGap:8,rowGap:3,marginTop:7,paddingTop:7,borderTop:"1px solid var(--borde, #E2E8F0)",fontSize:11.5}}>
+                  {dd.secciones.map(x=>{const c=x.deudores?ROJ:VER;return[
+                    <span key={x.id+"n"} title={x.nombre} style={{overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",opacity:.85}}>{x.nombre}</span>,
+                    <span key={x.id+"d"} style={{...cifra,color:c}}>{x.deudores}/{x.padres}</span>,
+                    <span key={x.id+"p"} style={{...cifra,color:c}}>{P1(x.pct)}</span>,
+                    <span key={x.id+"m"} style={{...cifra,color:c,fontWeight:600}}>{x.deudores?L0(x.monto):"al día"}</span>];})}
+                  <div style={{gridColumn:"1 / -1",fontSize:10.5,opacity:.65,marginTop:3}}>Mensualidades de {mes} sin pagar, a hoy.</div>
+                </div>}
+              </div>);})()}
           </div>);
         })}
         </div>
