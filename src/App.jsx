@@ -89,31 +89,46 @@ const cxpPendientes = (data) => (data.cuentas_por_pagar || []).filter(c => !c.pa
 // ── Flujo de caja: el dinero que realmente entró y salió, por la FECHA de pago ──
 const enMesFecha = (fecha, mes, anio) => { const [y, m] = String(fecha || "").split("-").map(Number); return y === anio && MESES[(m || 0) - 1] === mes; };
 const hastaFinDe = (fecha, mes, anio) => { const [y, m] = String(fecha || "").split("-").map(Number); if (!y) return false; const mi = MESES.indexOf(mes) + 1; return y < anio || (y === anio && m <= mi); };
+// Cada movimiento cuenta en el MES AL QUE CORRESPONDE (mes al que suma / se resta),
+// igual que Inicio y Reportes; si no tiene mes elegido, en el mes de su fecha de pago.
+// Así el cierre de cada mes incluye lo de ese mes pagado a inicios del siguiente.
+// Solo desde noviembre 2026 (apertura contable); los meses anteriores se quedan
+// como estaban, por fecha de pago.
+const K_CORTE_CAJA = 2026 * 12 + 10;
+const kMesCaja = (fecha, mes, anioR) => {
+  const [y, m] = String(fecha || "").split("-").map(Number);
+  const kf = y && m ? y * 12 + m - 1 : null;
+  if (kf != null && kf < K_CORTE_CAJA) return kf;
+  const mi = MESES.indexOf(mes);
+  if (mi >= 0) { const a = anioAsignado(fecha, mes, anioR); if (a && a * 12 + mi >= K_CORTE_CAJA) return a * 12 + mi; }
+  return kf;
+};
 const movimientosCaja = (data) => {
   const L = [];
-  (data.facturas || []).filter(f => f.tipo_factura === "comprobante" && f.fecha_pago).forEach(f => { L.push({ f: f.fecha_pago, k: "entrada", c: "Mensualidades", v: Number(f.monto_total) || 0 }); if (Number(f.mora_cobrada) > 0) L.push({ f: f.fecha_pago, k: "entrada", c: "Mora cobrada", v: Number(f.mora_cobrada) }); });
-  (data.ventas_material || []).filter(v => v.estado === "pagado" && v.fecha_pago).forEach(v => { L.push({ f: v.fecha_pago, k: "entrada", c: "Materiales vendidos", v: Number(v.precio_venta) || 0 }); L.push({ f: v.fecha_pago, k: "material", v: Number(v.costo) || 0 }); });
-  (data.cobros_graduacion || []).filter(v => gradCuenta(v) && v.fecha_pago).forEach(v => L.push({ f: v.fecha_pago, k: "entrada", c: "Graduación", v: gradRecibido(v) }));
-  (data.otros_ingresos || []).forEach(i => L.push({ f: i.fecha_pago || i.fecha, k: "entrada", c: "Ingresos extra", v: Number(i.monto) || 0 }));
-  (data.gastos || []).forEach(g => L.push({ f: g.fecha, k: g.tipo === "deuda" ? "deuda" : "gasto", g, v: Number(g.monto) || 0 }));
-  (data.gastos_graduacion || []).forEach(g => L.push({ f: g.fecha, k: "graduacion", v: Number(g.monto) || 0 }));
+  (data.facturas || []).filter(f => f.tipo_factura === "comprobante" && f.fecha_pago).forEach(f => { const k = kMesCaja(f.fecha_pago, mesIngreso(f), f.anio_correspondiente); L.push({ f: f.fecha_pago, k: "entrada", c: "Mensualidades", v: Number(f.monto_total) || 0, km: k }); if (Number(f.mora_cobrada) > 0) L.push({ f: f.fecha_pago, k: "entrada", c: "Mora cobrada", v: Number(f.mora_cobrada), km: k }); });
+  (data.ventas_material || []).filter(v => v.estado === "pagado" && v.fecha_pago).forEach(v => { const k = kMesCaja(v.fecha_pago, mesIngreso(v), v.anio_correspondiente); L.push({ f: v.fecha_pago, k: "entrada", c: "Materiales vendidos", v: Number(v.precio_venta) || 0, km: k }); L.push({ f: v.fecha_pago, k: "material", v: Number(v.costo) || 0, km: k }); });
+  (data.cobros_graduacion || []).filter(v => gradCuenta(v) && v.fecha_pago).forEach(v => L.push({ f: v.fecha_pago, k: "entrada", c: "Graduación", v: gradRecibido(v), km: kMesCaja(v.fecha_pago, mesIngreso(v), v.anio_correspondiente) }));
+  (data.otros_ingresos || []).forEach(i => L.push({ f: i.fecha_pago || i.fecha, k: "entrada", c: "Ingresos extra", v: Number(i.monto) || 0, km: kMesCaja(i.fecha_pago || i.fecha, mesIngreso(i), i.anio_correspondiente) }));
+  (data.gastos || []).forEach(g => L.push({ f: g.fecha, k: g.tipo === "deuda" ? "deuda" : "gasto", g, v: Number(g.monto) || 0, km: kMesCaja(g.fecha, mesGasto(g), g.anio_correspondiente) }));
+  (data.gastos_graduacion || []).forEach(g => L.push({ f: g.fecha, k: "graduacion", v: Number(g.monto) || 0, km: kMesCaja(g.fecha, mesGasto(g), g.anio_correspondiente) }));
   return L;
 };
 const cajaDelMes = (data, mes, anio) => {
   const L = movimientosCaja(data); const r = { entradas: 0, gastosMes: 0, atrasados: 0, deudas: 0, material: 0, graduacion: 0, saldo: 0, detAtrasados: [], detDeudas: [], ent: {}, sal: {} };
   const TS = { salario: "Salarios", renta: "Renta", deuda: "Pagos de deudas anteriores", material: "Costo de materiales", graduacion: "Gastos de graduación" };
+  const kSel = anio * 12 + MESES.indexOf(mes);
   L.forEach(x => {
     const sig = x.k === "entrada" ? 1 : -1;
-    if (hastaFinDe(x.f, mes, anio)) r.saldo += sig * x.v;
-    if (!enMesFecha(x.f, mes, anio)) return;
+    if (x.km == null) return;
+    if (x.km <= kSel) r.saldo += sig * x.v;
+    if (x.km !== kSel) return;
     if (x.k === "entrada") r.ent[x.c] = (r.ent[x.c] || 0) + x.v;
     else { const t = x.k === "gasto" ? (TS[x.g.tipo] || "Otros gastos") : TS[x.k]; r.sal[t] = (r.sal[t] || 0) + x.v; }
     if (x.k === "entrada") r.entradas += x.v;
     else if (x.k === "deuda") { r.deudas += x.v; r.detDeudas.push(x.g); }
     else if (x.k === "material") r.material += x.v;
     else if (x.k === "graduacion") r.graduacion += x.v;
-    else if (mesGasto(x.g) === mes) r.gastosMes += x.v;
-    else { r.atrasados += x.v; r.detAtrasados.push(x.g); }
+    else r.gastosMes += x.v;
   });
   r.salidas = r.gastosMes + r.atrasados + r.deudas + r.material + r.graduacion; r.neto = r.entradas - r.salidas;
   return r;
@@ -2706,8 +2721,9 @@ function FinanzasPage({data,loadData,showToast,sucursalActiva}){
       </tbody></table>
       <div class="nota">${dd.total.deudores?`${dd.total.deudores} de ${dd.total.padres} padres (${P1(dd.total.pct)}) no han pagado la mensualidad de ${mes}; entre todos deben ${L(dd.total.monto)}.`:`Todos los padres pagaron la mensualidad de ${mes}.`} Estado al ${new Date().toLocaleDateString("es-HN",{day:"numeric",month:"long",year:"numeric"})}.</div>`:"";
     const TL={salario:"Salario",renta:"Renta",otro:"Gasto",comision:"Comisión",deuda:"Pago de deuda"};
-    const det=[...data.gastos.filter(g=>enMesFecha(g.fecha,mes,ANIO_ACTUAL)).map(g=>({f:g.fecha,d:g.descripcion,t:TL[g.tipo]||"Gasto",m:mesGasto(g),v:Number(g.monto)||0})),
-      ...(data.gastos_graduacion||[]).filter(g=>enMesFecha(g.fecha,mes,ANIO_ACTUAL)).map(g=>({f:g.fecha,d:g.descripcion,t:"Graduación",m:mesGasto(g),v:Number(g.monto)||0}))]
+    const kDet=ANIO_ACTUAL*12+im, enDet=(g)=>kMesCaja(g.fecha,mesGasto(g),g.anio_correspondiente)===kDet;
+    const det=[...data.gastos.filter(enDet).map(g=>({f:g.fecha,d:g.descripcion,t:TL[g.tipo]||"Gasto",m:mesGasto(g),v:Number(g.monto)||0})),
+      ...(data.gastos_graduacion||[]).filter(enDet).map(g=>({f:g.fecha,d:g.descripcion,t:"Graduación",m:mesGasto(g),v:Number(g.monto)||0}))]
       .sort((a,b)=>String(a.f).localeCompare(String(b.f)));
     const filasDet=det.map(x=>`<tr><td>${fC(x.f)}</td><td>${esc(x.d||"—")}${x.m&&x.m!==mes?` <span class="muted">(de ${esc(x.m)})</span>`:""}</td><td>${x.t}</td><td class="r">${L(x.v)}</td></tr>`).join("");
     const ultimo=new Date(ANIO_ACTUAL,im+1,0).getDate();
@@ -2924,7 +2940,7 @@ function FinanzasPage({data,loadData,showToast,sucursalActiva}){
               <div style={{fontWeight:800,fontSize:14}}>Quedó en caja al cierre: {Ln(queda)}</div>
             </div>
             {totPD>0&&<div style={{marginTop:6,fontSize:11,color:"#475569",background:"#F0FDF4",border:"1px solid #BBF7D0",borderRadius:6,padding:"6px 8px"}}>
-              ✓ De ese dinero, después se pagaron gastos que eran de este mes: {pagadosDespues.map(x=>`${x.t} (${Lc(x.monto)})`).join(", ")}. Ya están pagados, no es deuda.
+              ✓ Incluye gastos de este mes pagados a inicios del mes siguiente: {pagadosDespues.map(x=>`${x.t} (${Lc(x.monto)})`).join(", ")}. Ya están pagados, no es deuda.
             </div>}
             {totPend>0?<div style={{marginTop:6,padding:"6px 10px",borderRadius:6,background:"#FFF7ED",border:"1px solid #FED7AA",fontSize:12,color:"#9A3412"}}>
               {pend.map(x=>fila(`Por pagar: ${x.t}`,`(${Lc(x.monto)})`,{c:"#9A3412"}))}
