@@ -14,6 +14,8 @@ import { useMarca } from "./marca";
 import { Balanza, Ajustes, Antiguedad, calcularBalanza, calcularAntiguedad } from "./contabilidadExtra";
 import { useVista, SelectorVista, EstilosVistas, Titular, Kpis, Comparar, Desglose, Movimientos, Hoja, Lc, VERDE as VERDE_S, ROJO as ROJO_S, NARANJA, AZUL as AZUL_M } from "./vistas";
 import { fuentesExcel, EXCEL_TEXTO } from "./tipografia";
+import { deudoresDelMes, hojaDeudores } from "./deudoresMes";
+import { PadresDeudores } from "./padresDeudores";
 
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const ARRANQUE = { anio: 2026, mes: 11 };
@@ -468,7 +470,7 @@ export function ContabilidadPage({ data, showToast, tabFijo }) {
       {tab === "antiguedad" && <Antiguedad data={data} sel={sel} vista={vista} />}
       {tab === "ajustes" && <Ajustes cuentas={cuentas} asientos={asientos} sel={sel} cerrado={cerrado} nombreCta={nombreCta} recargar={cargar} showToast={showToast} vista={vista} />}
       {tab === "mayor" && <Mayor cuentas={cuentas} asientos={hasta} nombreCta={nombreCta} tipoCta={tipoCta} sel={sel} vista={vista} />}
-      {tab === "cierre" && <Cierre sel={sel} periodo={periodo} saldoDisp={saldos["1.1.01"] || 0} hayApertura={hayApertura} recargar={cargar} showToast={showToast} resultado={resultado} vista={vista} />}
+      {tab === "cierre" && <Cierre data={data} sel={sel} periodo={periodo} saldoDisp={saldos["1.1.01"] || 0} hayApertura={hayApertura} recargar={cargar} showToast={showToast} resultado={resultado} vista={vista} />}
       {tab === "apertura" && <Apertura data={data} asientos={asientos} recargar={cargar} showToast={showToast} periodos={periodos} />}
       {tab === "catalogo" && <div style={card}>
         <h3 style={{ margin: "0 0 12px", fontSize: 15 }}>Catálogo de cuentas</h3>
@@ -513,7 +515,7 @@ function Mayor({ cuentas, asientos, nombreCta, tipoCta, sel, vista }) {
   </div>);
 }
 
-function Cierre({ sel, periodo, saldoDisp, hayApertura, recargar, showToast, resultado, vista }) {
+function Cierre({ data, sel, periodo, saldoDisp, hayApertura, recargar, showToast, resultado, vista }) {
   const [contado, setContado] = useState("");
   const [notas, setNotas] = useState("");
   const cerrado = periodo?.estado === "cerrado";
@@ -536,6 +538,7 @@ function Cierre({ sel, periodo, saldoDisp, hayApertura, recargar, showToast, res
   // Resumen del cierre en las dos vistas
   const real = cerrado ? Number(periodo.dinero_contado) : contado === "" ? null : parseFloat(contado);
   const difR = real === null || isNaN(real) ? null : Math.round((real - saldoDisp) * 100) / 100;
+  const deud = useMemo(() => deudoresDelMes(data, sel.mes, sel.anio), [data, sel.mes, sel.anio]);
   const hCierre = { nombre: "Cierre de mes", titulo: `Cierre de ${MESES[sel.mes - 1]} ${sel.anio}`, columnas: [{ t: "Concepto" }, { t: "Monto", num: true, ancho: 140 }], filas: [
     { c: ["Dinero según la contabilidad (caja + banco)", saldoDisp] },
     { c: ["Dinero contado", real === null || isNaN(real) ? "" : real] },
@@ -543,16 +546,18 @@ function Cierre({ sel, periodo, saldoDisp, hayApertura, recargar, showToast, res
     { tipo: "vacia" },
     { tipo: "gran", c: [resultado >= 0 ? "Ganancia del mes" : "Pérdida del mes", resultado], color: resultado >= 0 ? VERDE_S : ROJO_S },
   ] };
-  const descCierre = <BarraDescargas compacto reporte={() => ({ titulo: "Cierre de mes", periodo: `${MESES[sel.mes - 1]} ${sel.anio}`, modulo: "Contabilidad", hojas: [{ ...hCierre, pie: periodo?.notas ? `Notas: ${periodo.notas}` : undefined }], firmas: true })} />;
+  const descCierre = <BarraDescargas compacto reporte={() => ({ titulo: "Cierre de mes", periodo: `${MESES[sel.mes - 1]} ${sel.anio}`, modulo: "Contabilidad", hojas: [{ ...hCierre, pie: periodo?.notas ? `Notas: ${periodo.notas}` : undefined }, ...(deud.total.padres ? [hojaDeudores(deud)] : [])], firmas: true })} />;
   const resumen = vista === "sencilla" ? <Kpis items={[
     { t: "Según la contabilidad", v: Lc(saldoDisp), color: AZUL_M, s: "Caja + banco que debería haber" },
     { t: "Dinero contado", v: real === null || isNaN(real) ? "—" : Lc(real), color: AZUL_M, s: cerrado ? "Lo que se contó al cerrar" : "Escríbelo abajo" },
     { t: "Diferencia", v: difR === null ? "—" : Lc(difR), color: difR === null ? GRIS : difR === 0 ? VERDE_S : ROJO_S, dest: true, s: difR === null ? "" : difR === 0 ? "Todo cuadra" : difR > 0 ? "Sobra dinero" : "Falta dinero" },
     { t: resultado >= 0 ? "Ganancia del mes" : "Pérdida del mes", v: Lc(resultado), color: resultado >= 0 ? VERDE_S : ROJO_S },
   ]} /> : <div style={{ marginBottom: 14 }}><Hoja minWidth={420} {...hCierre} /></div>;
+  const bloqueDeud = <div className="cierre-deud" style={{ marginTop: 18 }}><h4 style={{ margin: "0 0 10px", fontSize: 14 }}>Padres que deben {MESES[sel.mes - 1]}</h4><PadresDeudores d={deud} vista={vista} /></div>;
   if (cerrado) return (<div style={card}>
     <h3 style={{ margin: "0 0 8px", fontSize: 15, display: "flex", gap: 6, alignItems: "center", flexWrap: "wrap" }}><Lock size={16} />{MESES[sel.mes - 1]} {sel.anio} está cerrado<span style={{ flex: 1 }} />{descCierre}</h3>
     {resumen}
+    {bloqueDeud}
     <p style={{ fontSize: 13, color: GRIS }}>Cerrado el {new Date(periodo.cerrado_en).toLocaleString("es-HN")} por {periodo.cerrado_por || "—"}. Dinero contado: {L(periodo.dinero_contado)}.{periodo.notas ? ` Notas: ${periodo.notas}` : ""}</p>
     <p style={{ fontSize: 12, color: GRIS }}>Si aparece algo de este mes después del cierre, se registra en el mes abierto. Solo reabre para corregir un error.</p>
     <button onClick={reabrir} style={btnO}><Unlock size={14} />Reabrir mes</button>
@@ -575,6 +580,7 @@ function Cierre({ sel, periodo, saldoDisp, hayApertura, recargar, showToast, res
     </div>
     <div style={{ marginTop: 10, fontSize: 12.5 }}>Resultado del mes: <b style={{ color: resultado >= 0 ? VERDE : ROJO }}>{L(resultado)}</b></div>
     <button onClick={cerrar} style={{ ...btn("#1E293B"), marginTop: 14 }}><Lock size={14} />Cerrar {MESES[sel.mes - 1]}</button>
+    {bloqueDeud}
   </div>);
 }
 
