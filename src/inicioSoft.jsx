@@ -139,9 +139,9 @@ function SaldoMes({ s, mes, irA }) {
       <div className="sp-saldo-fila">
         {pieza("", "Apertura del mes (saldo inicial)", s.apertura, "", `Efectivo y banco al ${s.desde}`)}
         <span className="sp-saldo-op" aria-hidden="true">+</span>
-        {pieza("+", `Ingresos de ${mesMin}`, s.ing, "sp-saldo-ing", "Lo que entró en el mes")}
+        {pieza("+", `Ingresos de ${mesMin}`, s.ing, "sp-saldo-ing", s.atrasIng > 0 ? `Incluye ${L(s.atrasIng)} de meses antes de la apertura` : "Lo que entró en el mes")}
         <span className="sp-saldo-op" aria-hidden="true">−</span>
-        {pieza("−", `Gastos de ${mesMin}`, s.gas, "sp-saldo-gas", "Lo que salió en el mes")}
+        {pieza("−", `Gastos de ${mesMin}`, s.gas, "sp-saldo-gas", s.atrasGas > 0 ? `Incluye ${L(s.atrasGas)} de meses antes de la apertura` : "Lo que salió en el mes")}
         <span className="sp-saldo-op" aria-hidden="true">=</span>
         <button type="button" className={"sp-saldo-pieza sp-saldo-total sp-hundido " + (s.saldo >= 0 ? "sp-var-bien" : "sp-var-mal")} onClick={() => irA("c_flujo")} title="Ver flujo de efectivo">
           <span className="sp-saldo-titulo"><i className="sp-saldo-signo" aria-hidden="true">= </i>{s.esActual ? "Saldo disponible" : "Saldo al cierre"}</span>
