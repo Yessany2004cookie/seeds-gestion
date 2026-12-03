@@ -330,7 +330,8 @@ const generarImgFactura = (f, al, padre, sec, mora, tipo) => {
   const W = 600, H = 780, K = 2; // se dibuja al doble para que se vea nítida
   const cv = document.createElement('canvas'); cv.width = W*K; cv.height = H*K;
   const c = cv.getContext('2d'); c.scale(K, K);
-  const AZUL = '#1B2A4A', NARANJA = '#EA580C', ACENTO = NARANJA, VERDE = '#166534', GRIS = '#475569', LINEA = '#CBD5E1';
+  // El comprobante de pago va todo en azul marino de la escuela; la factura de cobro sigue en naranja.
+  const AZUL = '#1B2A4A', NARANJA = '#EA580C', ACENTO = esPago ? AZUL : NARANJA, DETALLE = esPago ? '#4A6A9C' : NARANJA, VERDE = '#166534', GRIS = '#475569', LINEA = '#CBD5E1';
   const SERIF = 'Manrope,"Segoe UI",Arial,sans-serif', SANS = 'Inter,"Segoe UI",Arial,sans-serif';
   const linea = (x1,y1,x2,y2,col=LINEA,w=1) => { c.strokeStyle=col; c.lineWidth=w; c.beginPath(); c.moveTo(x1,y1); c.lineTo(x2,y2); c.stroke(); };
 
@@ -338,7 +339,7 @@ const generarImgFactura = (f, al, padre, sec, mora, tipo) => {
   // Marco doble
   c.strokeStyle = AZUL; c.lineWidth = 2; c.strokeRect(10,10,W-20,H-20);
   c.lineWidth = 0.6; c.strokeRect(15,15,W-30,H-30);
-  c.fillStyle = NARANJA; c.fillRect(16,16,W-32,6);
+  c.fillStyle = ACENTO; c.fillRect(16,16,W-32,6);
 
   // Encabezado: logo, nombre de la escuela y recuadro del documento
   dibujarLogo(c, 32, 30, 84);
@@ -358,7 +359,7 @@ const generarImgFactura = (f, al, padre, sec, mora, tipo) => {
   c.fillText(`Emisión: ${f.fecha_emision||'—'}`, 480, 97);
 
   linea(32, 128, W-32, 128, AZUL, 1.5);
-  linea(32, 132, W-32, 132, ACENTO, 0.8);
+  linea(32, 132, W-32, 132, DETALLE, 0.8);
 
   // Datos del alumno y del documento
   const etiqueta = (t, x, y) => { c.textAlign='left'; c.fillStyle=ACENTO; c.font=`bold 11px ${SANS}`; c.fillText(t, x, y); };
@@ -384,7 +385,7 @@ const generarImgFactura = (f, al, padre, sec, mora, tipo) => {
   // Tabla de conceptos
   let y = 340;
   c.fillStyle = '#F1F5F9'; c.fillRect(32, y, W-64, 30);
-  linea(32, y, W-32, y, AZUL, 1); linea(32, y+30, W-32, y+30, NARANJA, 2);
+  linea(32, y, W-32, y, AZUL, 1); linea(32, y+30, W-32, y+30, ACENTO, 2);
   c.fillStyle = AZUL; c.font = `bold 12px ${SANS}`;
   c.textAlign='left'; c.fillText('CONCEPTO', 46, y+19);
   c.textAlign='right'; c.fillText('MONTO', W-46, y+19);
@@ -402,13 +403,16 @@ const generarImgFactura = (f, al, padre, sec, mora, tipo) => {
   // Total
   y += 14;
   c.fillStyle = AZUL; c.fillRect(W-292, y, 260, 44);
-  c.fillStyle = NARANJA; c.fillRect(W-292, y, 6, 44);
+  c.fillStyle = DETALLE; c.fillRect(W-292, y, 6, 44);
   c.fillStyle = '#fff'; c.font = `bold 13px ${SANS}`; c.textAlign='left';
   c.fillText(esPago ? 'TOTAL PAGADO' : 'TOTAL A PAGAR', W-278, y+27);
   c.font = `bold 18px ${SANS}`; c.textAlign='right';
   c.fillText(lempiras((Number(f.monto_total)||0) + (Number(mora)||0)), W-46, y+28);
-  c.textAlign='left'; c.fillStyle = esPago ? VERDE : GRIS; c.font = `${esPago?'bold ':''}12px ${SANS}`;
-  c.fillText(esPago ? 'Estado: PAGADO' : 'Estado: Pendiente de pago', 40, y+27);
+  if (!esPago) {
+    c.textAlign='left'; c.fillStyle = GRIS; c.font = `12px ${SANS}`;
+    c.fillText('Estado: Pendiente de pago', 40, y+27);
+  }
+  const yTotal = y;
 
   // Nota
   y += 76;
@@ -421,12 +425,26 @@ const generarImgFactura = (f, al, padre, sec, mora, tipo) => {
     c.fillText('y enviar su comprobante al número de administración.', 40, y+17);
   }
 
+  // Sello grande de PAGADO, bien visible, a la izquierda del sello de la escuela
+  if (esPago) {
+    c.save();
+    c.translate(190, yTotal + 195); c.rotate(-0.12);
+    c.strokeStyle = VERDE; c.fillStyle = VERDE;
+    c.lineWidth = 4; c.strokeRect(-140, -50, 280, 100);
+    c.lineWidth = 1.5; c.strokeRect(-132, -42, 264, 84);
+    c.textAlign = 'center'; c.font = `800 42px ${SERIF}`;
+    c.fillText('✓ PAGADO', 0, 8);
+    c.font = `bold 12px ${SANS}`;
+    c.fillText(`${f.mes_correspondiente||''} · ${f.fecha_pago||''}`.toUpperCase(), 0, 30);
+    c.restore();
+  }
+
   // Sello (sin firma ni nombre de quien firma)
   const yf = H - 210;
   dibujarImagen(c, selloImg, 380, yf-6, 160, 160, 0.9, -0.12);
 
   // Pie
-  linea(32, H-38, W-32, H-38, NARANJA, 1);
+  linea(32, H-38, W-32, H-38, ACENTO, 1);
   c.textAlign='center'; c.fillStyle='#64748B'; c.font=`10.5px ${SANS}`;
   c.fillText('Documento emitido por Seeds English School · Jesús de Otoro, Intibucá, Honduras', W/2, H-22);
   return cv.toDataURL('image/png');
