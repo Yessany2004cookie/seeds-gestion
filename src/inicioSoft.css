@@ -206,3 +206,24 @@ html[data-fondo="oscuro"] {
   .sp-saldo-valor { grid-column: 2; grid-row: 1 / span 2; align-self: center; font-size: 17px; }
   .sp-saldo-nota { grid-column: 1; grid-row: 2; }
 }
+
+/* ── Selector de mes del Panorama ── */
+.sp-encabezado { gap: 12px; flex-wrap: wrap; }
+.sp-pasado { font-family: "Inter", system-ui, sans-serif; font-size: 11px; font-weight: 600; letter-spacing: .4px; text-transform: uppercase; color: var(--sf-suave); margin-left: 10px; vertical-align: middle; padding: 3px 8px; border-radius: 999px; box-shadow: var(--sf-hundido); }
+.sp-selmes { display: flex; align-items: center; gap: 8px; }
+.sp-selmes-flecha { width: 34px; height: 34px; padding: 0; font-size: 18px; line-height: 1; display: inline-flex; align-items: center; justify-content: center; }
+.sp-selmes-flecha:disabled { opacity: .4; cursor: default; }
+.sp-selmes-lista { appearance: none; -webkit-appearance: none; height: 34px; border: none; border-radius: 10px; background: var(--sf-fondo); box-shadow: var(--sf-hundido); color: var(--sf-titulo); font-family: "Inter", system-ui, sans-serif; font-size: 13px; font-weight: 600; padding: 0 30px 0 12px; cursor: pointer;
+  background-image: linear-gradient(45deg, transparent 50%, var(--sf-suave) 50%), linear-gradient(135deg, var(--sf-suave) 50%, transparent 50%);
+  background-position: calc(100% - 15px) 50%, calc(100% - 10px) 50%; background-size: 5px 5px; background-repeat: no-repeat; }
+.sp-selmes-lista:focus-visible, .sp-selmes-flecha:focus-visible, .sp-selmes-hoy:focus-visible { outline: 2px solid var(--sf-ing); outline-offset: 2px; }
+.sp-selmes-lista option { background: var(--sf-fondo); color: var(--sf-titulo); }
+.sp-selmes-hoy { height: 34px; color: var(--sf-ing); }
+.sp-saldo-sin { font-size: 13px; color: var(--sf-suave); }
+@media (max-width: 768px) {
+  .sp-encabezado { align-items: flex-start; flex-direction: column; }
+  .sp-selmes { width: 100%; flex-wrap: wrap; }
+  .sp-selmes-lista { flex: 1; min-width: 0; min-height: 44px; }
+  .sp-selmes-hoy { flex: 1 0 100%; }
+  .sp-selmes-flecha, .sp-selmes-hoy { min-height: 44px; min-width: 44px; }
+}
