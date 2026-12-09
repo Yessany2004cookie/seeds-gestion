@@ -13,10 +13,11 @@ import { useModulos } from "./modulos";
 import { useMarca } from "./marca";
 import "./navegacion.css";
 import "./inicioSoft.css";
+import { MarcarEntradaSalida, AdminMarcas } from "./marcasDocentes";
 
 // Pestañas del portal docente (administración puede cambiarles el nombre en Sistema y respaldos)
 export const PESTANAS_DOCENTE = [
-  { id: "inicio", label: "Inicio" }, { id: "grupos", label: "Mis grupos" },
+  { id: "inicio", label: "Inicio" }, { id: "marcas", label: "Entrada y salida", modulo: "marcas" }, { id: "grupos", label: "Mis grupos" },
   { id: "asistencia", label: "Libreta de asistencia", modulo: "asistencia" }, { id: "parte", label: "Parte mensual", modulo: "asistencia" },
   { id: "bitacora", label: "Bitácora", modulo: "bitacoras" }, { id: "reflections", label: "Reflections", modulo: "reflections" },
   { id: "reporte", label: "Check list de la clase", modulo: "reflections" }, { id: "solicitudes", label: "Solicitudes", modulo: "solicitudes" },
@@ -25,7 +26,7 @@ import { SelectorFondo } from "./fondo";
 import { Bitacora, AdminBitacoras, PortadaCuero, useVueltaHoja, ESTILOS_LIBRO, ComboMaestros } from "./bitacora";
 import {
   LogOut, Users, BookOpen, Check, X, Menu, Send, Home, ClipboardList, ChevronLeft as AtrasIcon,
-  MessageSquare, FileText, Phone, Plus, Trash2, RefreshCw, Save, Inbox, KeyRound, UserCheck, ChevronLeft, ChevronRight,
+  MessageSquare, FileText, Phone, MapPin, Plus, Trash2, RefreshCw, Save, Inbox, KeyRound, UserCheck, ChevronLeft, ChevronRight,
 } from "lucide-react";
 
 // ── Estilos (mismos del sistema) ──
@@ -158,6 +159,7 @@ export function DocenteApp({ session, perfil, onVolver }) {
   const salir = async () => { await supabase.auth.signOut(); };
   const NAV = [
     { id: "inicio", label: "Inicio", icon: Home },
+    { id: "marcas", label: "Entrada y salida", icon: MapPin, modulo: "marcas" },
     { id: "grupos", label: "Mis grupos", icon: Users },
     { id: "asistencia", label: "Libreta de asistencia", icon: UserCheck, modulo: "asistencia" },
     { id: "parte", label: "Parte mensual", icon: FileText, modulo: "asistencia" },
@@ -171,7 +173,8 @@ export function DocenteApp({ session, perfil, onVolver }) {
   const escritorio = window.innerWidth > 768;
   const props = { datos, maestroId: perfil.maestro_id, avisar, setPage };
   const paginas = {
-    inicio: <InicioDocente {...props} />,
+    inicio: <InicioDocente {...props} marcas={modulos.activo("marcas")} />,
+    marcas: <MarcarEntradaSalida maestroId={perfil.maestro_id} avisar={avisar} />,
     grupos: <MisGrupos {...props} />,
     asistencia: <Asistencia {...props} />,
     bitacora: <Bitacora maestro={datos.maestro} secciones={datos.secciones} editable avisar={avisar} esAdmin={!!onVolver} />,
@@ -242,7 +245,7 @@ export function PantallaMensaje({ titulo, texto, onSalir }) {
 }
 
 // ── Inicio ──
-function InicioDocente({ datos, setPage }) {
+function InicioDocente({ datos, setPage, maestroId, avisar, marcas }) {
   const activos = datos.alumnos.filter((a) => a.estado === "activo");
   const accesos = [
     { id: "asistencia", t: "Libreta de asistencia", d: "Pasa lista de hoy y revisa los días anteriores", icon: UserCheck },
@@ -260,6 +263,7 @@ function InicioDocente({ datos, setPage }) {
         <h2 className="nav-titulo">Hola, {(datos.maestro?.nombre || "").split(" ")[0]}</h2>
         <p className="nav-intro">Todo lo de tus clases en un solo lugar. Toca una tarjeta para entrar.</p>
       </header>
+      {marcas && <MarcarEntradaSalida compacto maestroId={maestroId} avisar={avisar} irA={setPage} />}
       <div className="nav-rejilla">
         {accesos.map((a, i) => { const Icon = a.icon; return (
           <button key={a.id} type="button" className="nav-tarjeta" onClick={() => setPage(a.id)}>
@@ -733,6 +737,7 @@ export function AdminDocentesPage({ data, showToast }) {
   const modulos = useModulos(true);
   const TABS = [
     { id: "solicitudes", label: "📥 Solicitudes", modulo: "solicitudes" },
+    { id: "marcas", label: "🕘 Entrada y salida", modulo: "marcas" },
     { id: "asistencia", label: "✅ Asistencia", modulo: "asistencia" },
     { id: "reflections", label: "💬 Reflections", modulo: "reflections" },
     { id: "reportes", label: "📋 Check list de clase", modulo: "reflections" },
@@ -746,6 +751,7 @@ export function AdminDocentesPage({ data, showToast }) {
       {TABS.map((t) => <button key={t.id} onClick={() => setTab(t.id)} style={tBtn(tabVisible === t.id)}>{t.label}</button>)}
     </div>
     {tabVisible === "solicitudes" && <AdminSolicitudes {...props} />}
+    {tabVisible === "marcas" && <AdminMarcas data={data} showToast={showToast} />}
     {tabVisible === "asistencia" && <AdminAsistencia {...props} />}
     {tabVisible === "reflections" && <AdminReflections {...props} />}
     {tabVisible === "reportes" && <AdminChecklist {...props} />}

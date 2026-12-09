@@ -13,6 +13,7 @@ import { cambiarModulosConClave, ConfirmarConClave } from "./marca";
 // padre: si el módulo padre está apagado, este también queda apagado.
 export const MODULOS = [
   { id: "docentes", titulo: "Portal de docentes y Gestión curricular", texto: "Los maestros entran a su portal y administración revisa su trabajo en Gestión curricular. Si se apaga, los maestros no pueden entrar." },
+  { id: "marcas", padre: "docentes", titulo: "Entrada y salida de docentes", texto: "Los maestros marcan su hora de entrada y salida con la ubicación del teléfono, solo estando en la escuela." },
   { id: "asistencia", padre: "docentes", titulo: "Asistencia y parte mensual", texto: "Libreta de asistencia, parte mensual en Excel y el aviso de alumnos que dejaron de venir." },
   { id: "bitacoras", padre: "docentes", titulo: "Bitácoras", texto: "Lo que cada maestro trabajó en clase." },
   { id: "reflections", padre: "docentes", titulo: "Reflections y check list de clase", texto: "Reflexiones de los maestros y el check list de cada clase." },
