@@ -13,7 +13,8 @@ import { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "./supabaseClient";
 import { card, input, btnO, label } from "./estilo";
 import { BarraDescargas } from "./documentoFormal";
-import { MapPin, LogIn, LogOut, RefreshCw, Crosshair, Trash2 } from "lucide-react";
+import { MapPin, LogIn, LogOut, RefreshCw, Crosshair, Trash2, Printer, Download } from "lucide-react";
+import { useMarca } from "./marca";
 import "./marcas.css";
 
 const ZONA = "America/Tegucigalpa";
@@ -76,12 +77,32 @@ export function pedirUbicacion() {
 }
 
 // ════════════════════════════════════════════════════════════
+//  QR: el cartel de la escuela lleva a /?marcar=1. Se guarda la señal unos
+//  minutos (por si hay que iniciar sesión) y el portal docente marca solo.
+// ════════════════════════════════════════════════════════════
+const CLAVE_QR = "seeds_marcar_qr";
+export const enlaceQR = () => `${window.location.origin}/?marcar=1`;
+export function leerQRDeLaDireccion() {
+  try {
+    const u = new URL(window.location.href);
+    if (u.searchParams.get("marcar") !== "1") return;
+    localStorage.setItem(CLAVE_QR, String(Date.now()));
+    u.searchParams.delete("marcar");
+    history.replaceState(history.state, "", u.pathname + (u.search || "") + u.hash);
+  } catch (e) { /* sin almacenamiento */ }
+}
+export const qrPendiente = () => { try { return Date.now() - Number(localStorage.getItem(CLAVE_QR) || 0) < 15 * 60000; } catch (e) { return false; } };
+const usarQR = () => { const p = qrPendiente(); try { localStorage.removeItem(CLAVE_QR); } catch (e) { /* nada */ } return p; };
+
+// ════════════════════════════════════════════════════════════
 //  DOCENTE
 // ════════════════════════════════════════════════════════════
-export function MarcarEntradaSalida({ maestroId, avisar, compacto, irA }) {
+// Marcas del mes del docente y la acción de marcar (la comparten la tarjeta,
+// la página y la ventana al entrar). version: cambia cuando otra parte marcó.
+function useMarcas(maestroId, version, onMarcado) {
   const [marcas, setMarcas] = useState([]);
   const [cargando, setCargando] = useState(true);
-  const [paso, setPaso] = useState(""); // "", "ubicando", "guardando"
+  const [paso, setPaso] = useState(""); // "", "entrada", "salida" (mientras marca)
   const [aviso, setAviso] = useState("");
   const [falta, setFalta] = useState(false);
   const mes = mesHN();
@@ -91,50 +112,67 @@ export function MarcarEntradaSalida({ maestroId, avisar, compacto, irA }) {
     else { setFalta(false); setMarcas(data || []); }
     setCargando(false);
   }, [maestroId, mes]);
-  useEffect(() => { cargar(); }, [cargar]);
-
+  useEffect(() => { cargar(); }, [cargar, version]);
   const hoy = hoyHN();
   const deHoy = marcas.filter((m) => m.fecha === hoy);
   const ultima = deHoy[deHoy.length - 1];
   const siguiente = ultima?.tipo === "entrada" ? "salida" : "entrada";
-  const turnosHoy = turnos(deHoy);
-  const minHoy = turnosHoy.reduce((s, t) => s + (t.min || 0), 0);
-
-  const marcar = async () => {
-    if (paso) return;
-    setAviso(""); setPaso("ubicando");
+  const marcar = async (tipo, avisar) => {
+    if (paso) return null;
+    setAviso(""); setPaso(tipo);
+    let hecho = null;
     try {
       const u = await pedirUbicacion();
-      setPaso("guardando");
       const disp = `${/Mobi|Android|iPhone/i.test(navigator.userAgent) ? "Teléfono" : "Computadora"} · ${navigator.platform || ""}`.trim();
-      const { data, error } = await supabase.rpc("marcar_docente", { p_tipo: siguiente, p_lat: u.lat, p_lng: u.lng, p_precision: u.precision, p_dispositivo: disp });
+      const { data, error } = await supabase.rpc("marcar_docente", { p_tipo: tipo, p_lat: u.lat, p_lng: u.lng, p_precision: u.precision, p_dispositivo: disp });
       if (error) throw error;
-      avisar && avisar(`✓ ${siguiente === "entrada" ? "Entrada" : "Salida"} marcada a las ${hora(data?.marcado_at)}`);
-      await cargar();
+      hecho = data;
+      avisar && avisar(`✓ ${tipo === "entrada" ? "Entrada" : "Salida"} marcada a las ${hora(data?.marcado_at)}`);
+      await cargar(); onMarcado && onMarcado();
     } catch (e) { setAviso(mensajeMarca(e)); }
     setPaso("");
+    return hecho;
   };
+  return { marcas, cargando, falta, paso, aviso, setAviso, hoy, deHoy, ultima, siguiente, marcar };
+}
 
-  if (cargando) return null;
-  if (falta) return compacto ? null : <div style={card}><p style={{ fontSize: 13, color: "#64748B", margin: 0 }}>Esta función aún no está activa. Avisa a administración.</p></div>;
+// Los dos botones: el que toca ahora queda activo y el otro dice por qué no
+function DosBotones({ m, avisar }) {
+  const txt = (t) => (m.paso === t ? "Buscando tu ubicación…" : t === "entrada" ? "Marcar entrada" : "Marcar salida");
+  const nota = (t) => t === m.siguiente ? null
+    : t === "entrada" ? `Ya marcaste a las ${hora(m.ultima?.marcado_at)}` : "Primero marca la entrada";
+  return (<div className="mc-dos">
+    {["entrada", "salida"].map((t) => { const Icono = t === "entrada" ? LogIn : LogOut; const activo = t === m.siguiente; return (
+      <div key={t} className="mc-opcion">
+        <button type="button" className={"mc-boton " + t + (activo ? "" : " apagado")} onClick={() => m.marcar(t, avisar)} disabled={!activo || !!m.paso}>
+          <Icono size={22} />{txt(t)}
+        </button>
+        {nota(t) && <span className="mc-opcion-nota">{nota(t)}</span>}
+      </div>
+    ); })}
+  </div>);
+}
 
-  const Icono = siguiente === "entrada" ? LogIn : LogOut;
+export function MarcarEntradaSalida({ maestroId, avisar, compacto, irA, version, onMarcado }) {
+  const m = useMarcas(maestroId, version, onMarcado);
+  if (m.cargando) return null;
+  if (m.falta) return compacto ? null : <div style={card}><p style={{ fontSize: 13, color: "#64748B", margin: 0 }}>Esta función aún no está activa. Avisa a administración.</p></div>;
+  const turnosHoy = turnos(m.deHoy);
+  const minHoy = turnosHoy.reduce((s, t) => s + (t.min || 0), 0);
+
   const tarjeta = (
     <section className="soft mc-tarjeta" data-tour="marcar">
       <div className="mc-cabeza">
         <div>
           <div className="sp-eyebrow"><MapPin size={12} style={{ verticalAlign: -1 }} /> Entrada y salida · hoy</div>
-          <div className="mc-hoy">{fechaTxt(hoy)}</div>
+          <div className="mc-hoy">{fechaTxt(m.hoy)}</div>
         </div>
         {compacto && irA && <button type="button" className="mc-enlace" onClick={() => irA("marcas")}>Ver el mes →</button>}
       </div>
       <div className="mc-cuerpo">
-        <button type="button" className={"mc-boton " + siguiente} onClick={marcar} disabled={!!paso}>
-          <Icono size={22} />
-          {paso === "ubicando" ? "Buscando tu ubicación…" : paso === "guardando" ? "Guardando…" : siguiente === "entrada" ? "Marcar entrada" : "Marcar salida"}
-        </button>
+        <DosBotones m={m} avisar={avisar} />
         <div className="mc-estado">
-          {deHoy.length === 0 ? <span>Aún no has marcado hoy.</span> : turnosHoy.slice().reverse().map((t, i) => (
+          {m.deHoy.length === 0 ? <span>Aún no has marcado hoy.</span> : turnosHoy.slice().reverse().map((t, i) => (
             <div key={i} className="mc-turno">
               <span><b>Entrada</b> {hora(t.entrada?.marcado_at)}</span>
               <span><b>Salida</b> {t.salida ? hora(t.salida.marcado_at) : <em>pendiente</em>}</span>
@@ -143,20 +181,20 @@ export function MarcarEntradaSalida({ maestroId, avisar, compacto, irA }) {
           {minHoy > 0 && <div className="mc-total">Hoy: {duracion(minHoy)}</div>}
         </div>
       </div>
-      {aviso && <div className="mc-aviso" role="alert">{aviso}</div>}
-      <p className="mc-nota">Se marca con la ubicación del teléfono: debes estar en la escuela. La hora la pone el sistema.</p>
+      {m.aviso && <div className="mc-aviso" role="alert">{m.aviso}</div>}
+      <p className="mc-nota">Se marca con la ubicación del teléfono: debes estar en la escuela. La hora la pone el sistema. También puedes escanear el código QR de la escuela.</p>
     </section>
   );
   if (compacto) return tarjeta;
 
-  const filas = turnos(marcas);
+  const filas = turnos(m.marcas);
   const minMes = filas.reduce((s, t) => s + (t.min || 0), 0);
-  const dias = new Set(marcas.map((m) => m.fecha)).size;
+  const dias = new Set(m.marcas.map((x) => x.fecha)).size;
   return (<div style={{ maxWidth: 900 }}>
     {tarjeta}
     <div style={card}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8, flexWrap: "wrap", marginBottom: 10 }}>
-        <h3 style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>Mis marcas de {mesTxt(mes)}</h3>
+        <h3 style={{ fontSize: 15, fontWeight: 600, margin: 0 }}>Mis marcas de {mesTxt(mesHN())}</h3>
         <span style={{ fontSize: 13, color: "#5B6576" }}>{dias} {dias === 1 ? "día" : "días"} · <b className="mc-cifra">{duracion(minMes)}</b></span>
       </div>
       {filas.length === 0 ? <p style={{ fontSize: 13, color: "#94A3B8", margin: 0 }}>Todavía no hay marcas este mes.</p> : (
@@ -169,6 +207,92 @@ export function MarcarEntradaSalida({ maestroId, avisar, compacto, irA }) {
           </tr>)}</tbody>
         </table></div>
       )}
+    </div>
+  </div>);
+}
+
+// Ventana al entrar al portal (una vez por sesión del navegador) o al escanear el QR.
+// Con el QR marca sola lo que sigue (salvo que haya marcado hace menos de 5 min).
+const CLAVE_VENTANA = "seeds_ventana_marcar";
+export function VentanaMarcar({ maestroId, avisar, onMarcado }) {
+  const [abierta, setAbierta] = useState(() => {
+    const qr = usarQR();
+    let vista = false; try { vista = sessionStorage.getItem(CLAVE_VENTANA) === hoyHN(); } catch (e) { vista = false; }
+    return qr ? "qr" : vista ? "" : "entrar";
+  });
+  const m = useMarcas(maestroId, 0, onMarcado);
+  const [hecho, setHecho] = useState(null);
+  const [autoListo, setAutoListo] = useState(false);
+  const cerrar = () => { try { sessionStorage.setItem(CLAVE_VENTANA, hoyHN()); } catch (e) { /* nada */ } setAbierta(""); };
+  useEffect(() => {
+    if (abierta !== "qr" || m.cargando || m.falta || autoListo) return;
+    setAutoListo(true);
+    const reciente = m.ultima && Date.now() - new Date(m.ultima.marcado_at) < 5 * 60000;
+    if (!reciente) m.marcar(m.siguiente).then((r) => r && setHecho(r));
+  }, [abierta, m.cargando, m.falta]); // eslint-disable-line
+  if (!abierta || m.cargando || m.falta) return null;
+  const marcar = async (t) => { const r = await m.marcar(t); if (r) setHecho(r); };
+  return (
+    <div className="mc-fondo" role="dialog" aria-modal="true" aria-label="Marcar entrada o salida" onClick={(e) => e.target === e.currentTarget && !m.paso && cerrar()}>
+      <div className="soft mc-ventana">
+        {hecho ? (<>
+          <div className="mc-listo-icono" aria-hidden="true">✓</div>
+          <h2 className="mc-ventana-titulo">{hecho.tipo === "entrada" ? "Entrada marcada" : "Salida marcada"}</h2>
+          <p className="mc-ventana-hora">{hora(hecho.marcado_at)}</p>
+          <p className="mc-ventana-texto">{hecho.tipo === "entrada" ? "¡Que tengas buenas clases!" : "¡Gracias por tu trabajo de hoy!"}</p>
+          <button type="button" className="mc-boton entrada" style={{ width: "100%" }} onClick={cerrar}>Listo</button>
+        </>) : (<>
+          <div className="sp-eyebrow"><MapPin size={12} style={{ verticalAlign: -1 }} /> {fechaTxt(m.hoy)}</div>
+          <h2 className="mc-ventana-titulo">{abierta === "qr" && m.paso ? "Marcando…" : m.siguiente === "entrada" ? "¿Marcas tu entrada?" : "¿Marcas tu salida?"}</h2>
+          <p className="mc-ventana-texto">{m.ultima ? `Tu última marca de hoy: ${m.ultima.tipo} a las ${hora(m.ultima.marcado_at)}.` : "Aún no has marcado hoy."}</p>
+          <DosBotones m={{ ...m, marcar }} />
+          {m.aviso && <div className="mc-aviso" role="alert">{m.aviso}</div>}
+          <button type="button" className="mc-ahora-no" onClick={cerrar} disabled={!!m.paso}>Ahora no</button>
+        </>)}
+      </div>
+    </div>
+  );
+}
+
+// Cartel con el código QR para imprimir y pegar en la escuela
+function CartelQR({ showToast }) {
+  const marca = useMarca();
+  const [img, setImg] = useState("");
+  const enlace = enlaceQR();
+  useEffect(() => { (async () => {
+    const QR = (await import("qrcode")).default;
+    setImg(await QR.toDataURL(enlace, { width: 720, margin: 1, errorCorrectionLevel: "M", color: { dark: "#1B2A4A", light: "#FFFFFF" } }));
+  })().catch((e) => showToast("No se pudo crear el QR: " + e.message, "error")); }, [enlace]);
+  const nombre = marca.nombreO("Seeds English School");
+  const imprimir = () => {
+    const w = window.open("", "_blank"); if (!w) { showToast("Permita las ventanas emergentes para imprimir", "error"); return; }
+    w.document.write(`<!doctype html><html><head><meta charset="utf-8"><title>QR entrada y salida</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>@page{size:letter portrait;margin:14mm}body{margin:0;font-family:Inter,Arial,sans-serif;color:#1B2A4A;text-align:center}
+.c{border:3px solid #D9641E;border-radius:22px;padding:34px 30px 28px;max-width:640px;margin:0 auto}
+.logo{width:110px;height:110px;object-fit:contain}.n{font:700 22px Manrope,Arial;margin-top:6px}
+.t{font:700 38px/1.15 Manrope,Arial;margin:22px 0 6px}.s{font-size:17px;color:#4A5466;margin:0 0 22px}
+.qr{width:330px;height:330px;padding:12px;border:1px solid #DCE1E8;border-radius:16px}
+ol{text-align:left;display:inline-block;font-size:16px;line-height:1.8;margin:22px 0 10px;padding-left:22px}
+.p{font-size:12.5px;color:#7A8597;margin-top:10px}</style></head><body><div class="c">
+<img class="logo" src="${marca.logoSrc}" alt=""><div class="n">${nombre.replace(/</g, "&lt;")}</div>
+<div class="t">Marca tu entrada<br>y tu salida</div><p class="s">Escanea este código con la cámara de tu teléfono</p>
+<img class="qr" src="${img}" alt="Código QR">
+<ol><li>Abre la cámara y apunta al código.</li><li>Toca el enlace que aparece.</li><li>Permite la ubicación. ¡Listo, queda marcado!</li></ol>
+<div class="p">Solo funciona estando en la escuela. La hora la pone el sistema.</div></div></body></html>`);
+    w.document.close(); w.focus(); setTimeout(() => w.print(), 800);
+  };
+  return (<div style={card}>
+    <div className="mc-qr">
+      {img ? <img src={img} alt="Código QR para marcar" className="mc-qr-img" /> : <div className="mc-qr-img" />}
+      <div style={{ flex: 1, minWidth: 220 }}>
+        <h3 style={{ fontSize: 15, fontWeight: 600, margin: "0 0 4px" }}>Código QR para marcar</h3>
+        <p style={{ fontSize: 13, color: "#5B6576", margin: "0 0 12px" }}>Imprímalo y péguelo en la entrada de la escuela. El docente lo escanea con la cámara del teléfono, se abre su portal y queda marcada su entrada (o su salida, si ya había entrado). La ubicación se sigue revisando, así que una foto del código no sirve desde la casa.</p>
+        <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <button type="button" onClick={imprimir} disabled={!img} style={btnO}><Printer size={14} />Imprimir cartel</button>
+          {img && <a href={img} download="QR-entrada-salida.png" style={{ ...btnO, textDecoration: "none" }}><Download size={14} />Descargar imagen</a>}
+        </div>
+      </div>
     </div>
   </div>);
 }
@@ -262,6 +386,7 @@ export function AdminMarcas({ data, showToast }) {
       </div>)}
       {sedes.length > 0 && sinUbicacion.length === sedes.length && <div className="mc-aviso" style={{ marginTop: 10 }}>Mientras no haya ninguna ubicación guardada, nadie puede marcar.</div>}
     </div>
+    <CartelQR showToast={showToast} />
 
     <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap", marginBottom: 12 }}>
       <div><label style={label}>Mes</label><input type="month" value={mes} max={mesHN()} onChange={(e) => e.target.value && setMes(e.target.value)} style={{ ...input, width: 170 }} /></div>

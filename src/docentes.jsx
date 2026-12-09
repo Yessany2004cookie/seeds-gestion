@@ -13,7 +13,7 @@ import { useModulos } from "./modulos";
 import { useMarca } from "./marca";
 import "./navegacion.css";
 import "./inicioSoft.css";
-import { MarcarEntradaSalida, AdminMarcas } from "./marcasDocentes";
+import { MarcarEntradaSalida, AdminMarcas, VentanaMarcar } from "./marcasDocentes";
 
 // Pestañas del portal docente (administración puede cambiarles el nombre en Sistema y respaldos)
 export const PESTANAS_DOCENTE = [
@@ -132,6 +132,8 @@ export function DocenteApp({ session, perfil, onVolver }) {
   const [datos, setDatos] = useState({ maestro: null, secciones: [], alumnos: [], padres: [] });
   const [cargando, setCargando] = useState(true);
   const [toast, setToast] = useState(null);
+  const [versionMarcas, setVersionMarcas] = useState(0); // la ventana marcó: refresca la tarjeta
+  const marcado = () => setVersionMarcas((v) => v + 1);
   const avisar = (msg, type = "success") => { setToast({ msg, type }); setTimeout(() => setToast(null), 3500); };
 
   const cargar = useCallback(async () => {
@@ -173,8 +175,8 @@ export function DocenteApp({ session, perfil, onVolver }) {
   const escritorio = window.innerWidth > 768;
   const props = { datos, maestroId: perfil.maestro_id, avisar, setPage };
   const paginas = {
-    inicio: <InicioDocente {...props} marcas={modulos.activo("marcas")} />,
-    marcas: <MarcarEntradaSalida maestroId={perfil.maestro_id} avisar={avisar} />,
+    inicio: <InicioDocente {...props} marcas={modulos.activo("marcas")} versionMarcas={versionMarcas} />,
+    marcas: <MarcarEntradaSalida maestroId={perfil.maestro_id} avisar={avisar} version={versionMarcas} />,
     grupos: <MisGrupos {...props} />,
     asistencia: <Asistencia {...props} />,
     bitacora: <Bitacora maestro={datos.maestro} secciones={datos.secciones} editable avisar={avisar} esAdmin={!!onVolver} />,
@@ -225,6 +227,7 @@ export function DocenteApp({ session, perfil, onVolver }) {
         <div style={{ flex: 1, overflow: "auto", padding: 20 }}>{cargando ? <Vacio>Cargando…</Vacio> : paginas[pagina]}</div>
       </main>
       <Toast toast={toast} />
+      {!cargando && modulos.listo && modulos.activo("marcas") && <VentanaMarcar maestroId={perfil.maestro_id} onMarcado={marcado} />}
       {!cargando && <Recorrido estado={recorrido} pasos={PASOS_DOCENTE.filter((p) => modulos.activo(p.modulo))} abrirMenu={setMenu} irA={setPage} />}
     </div>
   );
@@ -245,7 +248,7 @@ export function PantallaMensaje({ titulo, texto, onSalir }) {
 }
 
 // ── Inicio ──
-function InicioDocente({ datos, setPage, maestroId, avisar, marcas }) {
+function InicioDocente({ datos, setPage, maestroId, avisar, marcas, versionMarcas }) {
   const activos = datos.alumnos.filter((a) => a.estado === "activo");
   const accesos = [
     { id: "asistencia", t: "Libreta de asistencia", d: "Pasa lista de hoy y revisa los días anteriores", icon: UserCheck },
@@ -263,7 +266,7 @@ function InicioDocente({ datos, setPage, maestroId, avisar, marcas }) {
         <h2 className="nav-titulo">Hola, {(datos.maestro?.nombre || "").split(" ")[0]}</h2>
         <p className="nav-intro">Todo lo de tus clases en un solo lugar. Toca una tarjeta para entrar.</p>
       </header>
-      {marcas && <MarcarEntradaSalida compacto maestroId={maestroId} avisar={avisar} irA={setPage} />}
+      {marcas && <MarcarEntradaSalida compacto maestroId={maestroId} avisar={avisar} irA={setPage} version={versionMarcas} />}
       <div className="nav-rejilla">
         {accesos.map((a, i) => { const Icon = a.icon; return (
           <button key={a.id} type="button" className="nav-tarjeta" onClick={() => setPage(a.id)}>

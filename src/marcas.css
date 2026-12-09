@@ -44,3 +44,33 @@ html[data-fondo="oscuro"] .mc-sede-ok { color: #7FC9A3; }
   .mc-cuerpo { gap: 14px; }
   .mc-sede-acciones button, .mc-sede-acciones select { min-height: 44px; }
 }
+
+/* Dos botones: el que toca queda activo; el otro, apagado con su nota */
+.mc-dos { display: flex; gap: 14px; flex-wrap: wrap; }
+.mc-opcion { display: flex; flex-direction: column; gap: 6px; align-items: center; }
+.mc-opcion-nota { font-size: 12px; color: var(--sf-suave); }
+.mc-boton.apagado { background: var(--sf-fondo) !important; color: var(--sf-suave); box-shadow: var(--sf-hundido); cursor: default; opacity: 1; }
+.mc-dos .mc-boton { min-width: 210px; }
+
+/* Ventana al entrar / al escanear el QR */
+.mc-fondo { position: fixed; inset: 0; z-index: 300; background: rgba(15, 23, 42, .45); backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
+  display: flex; align-items: center; justify-content: center; padding: 16px; }
+.mc-ventana { width: 100%; max-width: 520px; margin: 0; padding: 28px 26px 18px; text-align: center; }
+.mc-ventana .sp-eyebrow { text-align: center; }
+.mc-ventana-titulo { font-family: var(--letra-titulo); font-size: 24px; font-weight: 700; color: var(--sf-titulo) !important; margin: 8px 0 6px; }
+.mc-ventana-texto { font-size: 14px; color: var(--sf-texto); margin: 0 0 20px; }
+.mc-ventana-hora { font-family: var(--letra-titulo); font-size: 32px; font-weight: 700; color: var(--sf-titulo); margin: 0 0 4px; }
+.mc-ventana .mc-dos { justify-content: center; }
+.mc-ahora-no { margin-top: 14px; min-height: 44px; padding: 0 18px; background: none; border: none; color: var(--sf-suave); font: 600 14px var(--letra-texto); cursor: pointer; }
+.mc-listo-icono { width: 64px; height: 64px; margin: 0 auto 6px; border-radius: 50%; background: #2F6B4F; color: #fff; font-size: 34px; line-height: 64px; font-weight: 700;
+  box-shadow: 6px 6px 14px var(--sf-sombra), -6px -6px 14px var(--sf-luz); }
+
+/* Cartel QR en administración */
+.mc-qr { display: flex; gap: 20px; align-items: center; flex-wrap: wrap; }
+.mc-qr-img { width: 150px; height: 150px; border-radius: 10px; border: 1px solid #DCE1E8; background: #fff; padding: 6px; box-sizing: border-box; }
+
+@media (max-width: 768px) {
+  .mc-dos { flex-direction: column; width: 100%; }
+  .mc-opcion { width: 100%; }
+  .mc-dos .mc-boton { min-width: 0; width: 100%; }
+}

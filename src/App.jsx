@@ -24,6 +24,7 @@ import { ResumenMatricula, EncuestasDesercion, EnviarEncuesta, useEncuestas, enc
 import { deudoresDelMes } from "./deudoresMes";
 import { useMarca, LogoEditable, TextoEditable, guardarMarca, guardarEtiqueta, mostrarPestana, ocultarPestana, ConfirmarConClave, PersonalizarPanel, ClaveSeguridadPanel, PESTANAS_FIJAS } from "./marca";
 import { DocenteApp, PESTANAS_DOCENTE, PantallaMensaje, AdminDocentesPage, AccesoDocente, useAccesosDocentes, AvisoActivarModulo, AlertasInactividad } from "./docentes";
+import { qrPendiente } from "./marcasDocentes";
 import {
   LogIn, LogOut, Users, BookOpen, FileText, CreditCard, Bell,
   Plus, Trash2, Edit, Search, Calendar, X, Eye,
@@ -827,6 +828,8 @@ export default function App() {
   }, [session]);
 
   useEffect(() => { if(session && rol.estado==="admin") loadData(); }, [session, rol.estado, loadData]);
+  // Escaneó el QR de entrada y salida y su cuenta es también de docente: abre su portal para marcar
+  useEffect(() => { if (rol.estado==="admin" && rol.perfil?.maestro_id && qrPendiente()) cambiarVista(true); }, [rol.estado, rol.perfil?.maestro_id]); // eslint-disable-line
 
   // Contador de tiempo de trabajo real (solo en el panel de administración)
   useContadorUso({ activo: !!session && rol.estado==="admin" && modulos.listo && modulos.activo("contador") && !(rol.perfil?.maestro_id && vistaDocente), seccion: page, userId: session?.user?.id });

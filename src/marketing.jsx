@@ -19,6 +19,7 @@ import { useMarca } from "./marca";
 import { SelectorFondo } from "./fondo";
 import { MembreteEncuesta, PreguntaEncuesta, EncuestasDesercion, useEncuestas, reporteMatricula, linkWhatsApp } from "./desercion";
 import { DocenteApp } from "./docentes";
+import { qrPendiente } from "./marcasDocentes";
 import { LogOut, RefreshCw, GraduationCap, UserMinus, UserPlus, Smile, Plus, Bell, Menu as MenuIcon, ChevronLeft as AtrasIcon, Newspaper } from "lucide-react";
 import { Novedades } from "./marketingNovedades";
 import { Avisos, Bienvenida, useMarketingDatos, nuevosSinBienvenida, DIAS_ENCUESTA_GENERAL } from "./marketingAvisos";
@@ -405,7 +406,7 @@ export function reporteSatisfaccion(camp, filas, data) {
 export function MarketingApp({ session, perfil }) {
   const marca = useMarca();
   const [datos, setDatos] = useState(null);
-  const [vistaDocente, setVistaDocente] = useState(false);
+  const [vistaDocente, setVistaDocente] = useState(() => !!perfil?.maestro_id && qrPendiente()); // escaneó el QR: directo al portal docente
   const [toast, setToast] = useState(null);
   const [menu, setMenu] = useState(false);
   const [page, setPageRaw] = useState("avisos");
