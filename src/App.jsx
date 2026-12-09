@@ -444,7 +444,7 @@ const generarImgFactura = (f, al, padre, sec, mora, tipo) => {
   // Sello grande de PAGADO, bien visible, a la izquierda del sello de la escuela
   if (esPago) {
     c.save();
-    c.translate(190, yTotal + 195); c.rotate(-0.12);
+    c.translate(190, yTotal + 195);
     c.strokeStyle = VERDE; c.fillStyle = VERDE;
     c.lineWidth = 4; c.strokeRect(-140, -50, 280, 100);
     c.lineWidth = 1.5; c.strokeRect(-132, -42, 264, 84);
@@ -518,7 +518,7 @@ const generarImgMaterial = (v, al, padre, sec, tipo) => {
   c.textAlign='right'; c.fillText(`L ${Number(v.precio_venta).toLocaleString()}`,540,y+31);
   y+=68;
   if(esPago){
-    c.save();c.translate(300,y+20);c.rotate(-0.13);
+    c.save();c.translate(300,y+20);
     c.strokeStyle='#059669';c.lineWidth=4;c.font='bold 44px Segoe UI,sans-serif';c.textAlign='center';
     c.strokeText('✓ PAGADO',0,0);c.restore();y+=50;
   }
@@ -588,7 +588,7 @@ const generarImgGraduacion = (v, al, padre, sec, tipo) => {
   c.textAlign='right'; c.fillText(`L ${Number(v.precio_venta).toLocaleString()}`,540,y+31);
   y+=68;
   if(esPago){
-    c.save();c.translate(300,y+20);c.rotate(-0.13);
+    c.save();c.translate(300,y+20);
     c.strokeStyle='#059669';c.lineWidth=4;c.font='bold 44px Segoe UI,sans-serif';c.textAlign='center';
     c.strokeText('✓ PAGADO',0,0);c.restore();y+=50;
   }
@@ -2642,7 +2642,7 @@ function FinanzasPage({data,loadData,showToast,sucursalActiva}){
     c.fillStyle='#059669';c.fillRect(40,365,520,45);
     c.fillStyle='#fff';c.font='bold 20px Segoe UI,sans-serif';c.textAlign='left';c.fillText('TOTAL PAGADO:',60,394);
     c.textAlign='right';c.fillText(`L ${Number(gasto.monto).toLocaleString()}`,540,394);
-    c.save();c.translate(300,455);c.rotate(-0.1);c.strokeStyle='#059669';c.lineWidth=3;c.font='bold 36px Segoe UI,sans-serif';c.textAlign='center';c.strokeText('✓ PAGADO',0,0);c.restore();
+    c.save();c.translate(300,455);c.strokeStyle='#059669';c.lineWidth=3;c.font='bold 36px Segoe UI,sans-serif';c.textAlign='center';c.strokeText('✓ PAGADO',0,0);c.restore();
     c.strokeStyle='#E2E8F0';c.lineWidth=2;c.strokeRect(1,1,598,498);
     const dataUrl=cv.toDataURL('image/png');
     setImgPreview({dataUrl,phone:maestro?.telefono||"",destinatario:maestro?.nombre||"",numero:`Pago ${gasto.mes_correspondiente}`});
