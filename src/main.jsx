@@ -8,6 +8,7 @@ import './movil.css'
 import { leerFondo, aplicarFondo } from './fondo.jsx'
 import { EncuestaPublica } from './desercion.jsx'
 import { SatisfaccionPublica } from './marketing.jsx'
+import { leerQRDeLaDireccion } from './marcasDocentes.jsx'
 
 // El fondo que escogió la persona se pone antes de pintar, para que no parpadee
 aplicarFondo(leerFondo())
@@ -35,6 +36,8 @@ new MutationObserver(() => { if (!pendiente) { pendiente = true; requestAnimatio
   .observe(document.getElementById('root'), { childList: true, subtree: true, characterData: true })
 
 // Enlace público de la encuesta de deserción (lo abre el padre, sin sesión)
+// Código QR de entrada y salida (/?marcar=1): se recuerda unos minutos por si hay que iniciar sesión
+leerQRDeLaDireccion()
 const params = new URLSearchParams(window.location.search)
 const tokenEncuesta = params.get('encuesta')
 // Enlace público de la encuesta de satisfacción (Marketing relacional)

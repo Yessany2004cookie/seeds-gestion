@@ -19,17 +19,19 @@ import { SelectorFondo } from "./fondo";
 import { useModulos, ModulosPanel } from "./modulos";
 import { RespaldosAutomaticos } from "./respaldosAuto";
 import { MarketingApp, MarketingPanel } from "./marketing";
+import { RrhhApp, RecursosHumanosPanel } from "./rrhh";
 import { AvisoNovedadesInicio } from "./marketingNovedades";
 import { ResumenMatricula, EncuestasDesercion, EnviarEncuesta, useEncuestas, encuestaDeAlumno } from "./desercion";
 import { deudoresDelMes } from "./deudoresMes";
 import { useMarca, LogoEditable, TextoEditable, guardarMarca, guardarEtiqueta, mostrarPestana, ocultarPestana, ConfirmarConClave, PersonalizarPanel, ClaveSeguridadPanel, PESTANAS_FIJAS } from "./marca";
 import { DocenteApp, PESTANAS_DOCENTE, PantallaMensaje, AdminDocentesPage, AccesoDocente, useAccesosDocentes, AvisoActivarModulo, AlertasInactividad } from "./docentes";
+import { qrPendiente } from "./marcasDocentes";
 import {
   LogIn, LogOut, Users, BookOpen, FileText, CreditCard, Bell,
   Plus, Trash2, Edit, Search, Calendar, X, Eye,
   Send, Home, UserPlus, GraduationCap, Phone, Mail, DollarSign,
   Check, AlertCircle, Menu, RefreshCw, Download, Upload, Award, MessageCircle, Sparkles, ClipboardList,
-  ChevronLeft as AtrasIcon, TrendingUp, Heart,
+  ChevronLeft as AtrasIcon, TrendingUp, Heart, Briefcase,
 } from "lucide-react";
 
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
@@ -821,12 +823,14 @@ export default function App() {
       if (!vivo) return;
       if (error) setRol({ estado: "admin", perfil: null });
       else if (!perfil) setRol({ estado: "sin_acceso", perfil: null });
-      else setRol({ estado: perfil.rol === "docente" ? "docente" : perfil.rol === "marketing" ? "marketing" : "admin", perfil });
+      else setRol({ estado: perfil.rol === "docente" ? "docente" : perfil.rol === "marketing" ? "marketing" : perfil.rol === "rrhh" ? "rrhh" : "admin", perfil });
     });
     return () => { vivo = false; };
   }, [session]);
 
   useEffect(() => { if(session && rol.estado==="admin") loadData(); }, [session, rol.estado, loadData]);
+  // Escaneó el QR de entrada y salida y su cuenta es también de docente: abre su portal para marcar
+  useEffect(() => { if (rol.estado==="admin" && rol.perfil?.maestro_id && qrPendiente()) cambiarVista(true); }, [rol.estado, rol.perfil?.maestro_id]); // eslint-disable-line
 
   // Contador de tiempo de trabajo real (solo en el panel de administración)
   useContadorUso({ activo: !!session && rol.estado==="admin" && modulos.listo && modulos.activo("contador") && !(rol.perfil?.maestro_id && vistaDocente), seccion: page, userId: session?.user?.id });
@@ -841,6 +845,7 @@ export default function App() {
   if (rol.estado === "docente") return <DocenteApp session={session} perfil={rol.perfil} />;
   if (rol.estado === "admin" && rol.perfil?.maestro_id && vistaDocente && modulos.activo("docentes")) return <DocenteApp session={session} perfil={rol.perfil} onVolver={()=>cambiarVista(false)} />;
   if (rol.estado === "marketing") return <MarketingApp session={session} perfil={rol.perfil} />;
+  if (rol.estado === "rrhh") return <RrhhApp session={session} perfil={rol.perfil} />;
   if (rol.estado === "sin_acceso") return <PantallaMensaje titulo="Tu usuario no tiene acceso" texto="Pide a administración que te dé acceso al sistema." onSalir={logout} />;
 
   // Menú agrupado: cada grupo es un submenú que se abre y se cierra
@@ -848,7 +853,7 @@ export default function App() {
     {id:"inicio",label:null,items:[{id:"dashboard",label:"Inicio",icon:Home}]},
     {id:"escuela",label:"Escuela y alumnado",icon:GraduationCap,items:[
       {id:"secciones",label:"Secciones",icon:BookOpen},{id:"maestros",label:"Maestros",icon:GraduationCap},
-      {id:"alumnos",label:"Matrícula",icon:Users},{id:"docentes",label:"Gestión curricular",icon:ClipboardList,modulo:"docentes"},{id:"marketing",label:"Marketing relacional",icon:Heart}]},
+      {id:"alumnos",label:"Matrícula",icon:Users},{id:"docentes",label:"Gestión curricular",icon:ClipboardList,modulo:"docentes"},{id:"marketing",label:"Marketing relacional",icon:Heart},{id:"rrhh",label:"Recursos humanos",icon:Briefcase,modulo:"rrhh"}]},
     {id:"cobros",label:"Cobros",icon:FileText,items:[
       {id:"facturas",label:"Facturas y pagos",icon:FileText},{id:"historial",label:"Historial",icon:Calendar},
       {id:"recordatorios",label:"Recordatorios",icon:Bell,modulo:"recordatorios"},{id:"materiales",label:"Materiales",icon:CreditCard,modulo:"materiales"},
@@ -927,6 +932,7 @@ export default function App() {
     reportes:<>{modulos.activo("contador")&&<UsoSistemaPanel secciones={[...NAV,...GRUPOS_TODOS.filter(g=>g.label).map(g=>({id:"grupo:"+g.id,label:g.label}))]} showToast={showToast}/>}<ReportesPage {...propsSuc}/></>,
     docentes:<AdminDocentesPage data={dataSuc} showToast={showToast}/>,
     marketing:<MarketingPanel data={data} showToast={showToast}/>,
+    rrhh:<RecursosHumanosPanel showToast={showToast}/>,
     config:<ConfiguracionPage {...props}/>,
     sistema:<SistemaPage data={data} loadData={loadData} showToast={showToast} session={session}
       personalizar={{grupos:GRUPOS_TODOS.filter(g=>g.label),pestanas:GRUPOS_TODOS.flatMap(g=>g.items),pestanasDocente:modulos.activo("docentes")?PESTANAS_DOCENTE.filter(n=>modulos.activo(n.modulo)):[],onEditarMenu:()=>{setPersonalizando(true);setSidebarOpen(true);}}}/>,

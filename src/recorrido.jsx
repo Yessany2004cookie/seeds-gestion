@@ -16,6 +16,13 @@ import { btn, btnO, vidrio } from "./estilo";
 //  lleva el botón "Ver" (opcional).
 // ════════════════════════════════════════════════════════════
 export const NOVEDADES = [
+  // ── Publicado el 9-dic-2026 ──
+  { id: "2026-12-09-rrhh", rol: "admin", fecha: "2026-12-09", titulo: "Recursos humanos con gráficas", ir: "rrhh", modulo: "rrhh",
+    texto: "En Escuela y alumnado → Recursos humanos vea las horas de entrada y salida de cada docente, quién pasa lista y quién no, y las gráficas de Marketing relacional. En Maestros → Dar acceso puede crear una cuenta de solo lectura para verlo." },
+  { id: "2026-12-09-marcas-docente", rol: "docente", fecha: "2026-12-09", titulo: "Marque su entrada y salida", ir: "marcas", modulo: "marcas",
+    texto: "Al llegar y al irse de la escuela, toque “Marcar entrada” o “Marcar salida” en Inicio. Se usa la ubicación del teléfono: el navegador le pedirá permiso la primera vez." },
+  { id: "2026-12-09-marcas-admin", rol: "admin", fecha: "2026-12-09", titulo: "Entrada y salida de docentes", ir: "docentes", modulo: "marcas",
+    texto: "En Gestión curricular → Entrada y salida guarde la ubicación de la escuela (estando allí) y vea las horas de cada docente del mes, en Excel o PDF." },
   // ── Publicado el 24-nov-2026 ──
   { id: "2026-11-24-inicio", rol: "admin", fecha: "2026-11-24", titulo: "Inicio renovado con el resumen del mes", ir: "dashboard",
     texto: "Al entrar ve planilla, servicios, la meta del mes y cuánto se ha cobrado, cuánto entró y cuánto falta, junto con las alertas del sistema." },
@@ -86,6 +93,7 @@ export const PASOS_ADMIN = [
 export const PASOS_DOCENTE = [
   { titulo: "¡Le damos la bienvenida al portal docente!", texto: "Le mostramos en un minuto dónde está cada cosa. Puede saltar el recorrido cuando quiera y repetirlo con el botón ? de arriba." },
   { objetivo: "n-inicio", menu: true, titulo: "Inicio", texto: "Su resumen: grupos, alumnos y lo que tiene pendiente." },
+  { objetivo: "n-marcas", menu: true, modulo: "marcas", titulo: "Entrada y salida", texto: "Marque su entrada al llegar y su salida al irse. Solo funciona estando en la escuela (usa la ubicación del teléfono)." },
   { objetivo: "n-grupos", menu: true, titulo: "Mis grupos", texto: "Sus grupos con la lista de alumnos y los datos de contacto de los padres." },
   { objetivo: "n-asistencia", menu: true, modulo: "asistencia", titulo: "Libreta de asistencia", texto: "Pase lista cada clase: presente, ausente o tarde." },
   { objetivo: "n-parte", menu: true, modulo: "asistencia", titulo: "Parte mensual", texto: "El resumen de asistencia del mes de cada grupo, listo para descargar en Excel." },

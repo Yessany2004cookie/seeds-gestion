@@ -13,10 +13,11 @@ import { useModulos } from "./modulos";
 import { useMarca } from "./marca";
 import "./navegacion.css";
 import "./inicioSoft.css";
+import { MarcarEntradaSalida, AdminMarcas, VentanaMarcar } from "./marcasDocentes";
 
 // Pestañas del portal docente (administración puede cambiarles el nombre en Sistema y respaldos)
 export const PESTANAS_DOCENTE = [
-  { id: "inicio", label: "Inicio" }, { id: "grupos", label: "Mis grupos" },
+  { id: "inicio", label: "Inicio" }, { id: "marcas", label: "Entrada y salida", modulo: "marcas" }, { id: "grupos", label: "Mis grupos" },
   { id: "asistencia", label: "Libreta de asistencia", modulo: "asistencia" }, { id: "parte", label: "Parte mensual", modulo: "asistencia" },
   { id: "bitacora", label: "Bitácora", modulo: "bitacoras" }, { id: "reflections", label: "Reflections", modulo: "reflections" },
   { id: "reporte", label: "Check list de la clase", modulo: "reflections" }, { id: "solicitudes", label: "Solicitudes", modulo: "solicitudes" },
@@ -25,7 +26,7 @@ import { SelectorFondo } from "./fondo";
 import { Bitacora, AdminBitacoras, PortadaCuero, useVueltaHoja, ESTILOS_LIBRO, ComboMaestros } from "./bitacora";
 import {
   LogOut, Users, BookOpen, Check, X, Menu, Send, Home, ClipboardList, ChevronLeft as AtrasIcon,
-  MessageSquare, FileText, Phone, Plus, Trash2, RefreshCw, Save, Inbox, KeyRound, UserCheck, ChevronLeft, ChevronRight,
+  MessageSquare, FileText, Phone, MapPin, Plus, Trash2, RefreshCw, Save, Inbox, KeyRound, UserCheck, ChevronLeft, ChevronRight,
 } from "lucide-react";
 
 // ── Estilos (mismos del sistema) ──
@@ -131,6 +132,8 @@ export function DocenteApp({ session, perfil, onVolver }) {
   const [datos, setDatos] = useState({ maestro: null, secciones: [], alumnos: [], padres: [] });
   const [cargando, setCargando] = useState(true);
   const [toast, setToast] = useState(null);
+  const [versionMarcas, setVersionMarcas] = useState(0); // la ventana marcó: refresca la tarjeta
+  const marcado = () => setVersionMarcas((v) => v + 1);
   const avisar = (msg, type = "success") => { setToast({ msg, type }); setTimeout(() => setToast(null), 3500); };
 
   const cargar = useCallback(async () => {
@@ -158,6 +161,7 @@ export function DocenteApp({ session, perfil, onVolver }) {
   const salir = async () => { await supabase.auth.signOut(); };
   const NAV = [
     { id: "inicio", label: "Inicio", icon: Home },
+    { id: "marcas", label: "Entrada y salida", icon: MapPin, modulo: "marcas" },
     { id: "grupos", label: "Mis grupos", icon: Users },
     { id: "asistencia", label: "Libreta de asistencia", icon: UserCheck, modulo: "asistencia" },
     { id: "parte", label: "Parte mensual", icon: FileText, modulo: "asistencia" },
@@ -171,7 +175,8 @@ export function DocenteApp({ session, perfil, onVolver }) {
   const escritorio = window.innerWidth > 768;
   const props = { datos, maestroId: perfil.maestro_id, avisar, setPage };
   const paginas = {
-    inicio: <InicioDocente {...props} />,
+    inicio: <InicioDocente {...props} marcas={modulos.activo("marcas")} versionMarcas={versionMarcas} />,
+    marcas: <MarcarEntradaSalida maestroId={perfil.maestro_id} avisar={avisar} version={versionMarcas} />,
     grupos: <MisGrupos {...props} />,
     asistencia: <Asistencia {...props} />,
     bitacora: <Bitacora maestro={datos.maestro} secciones={datos.secciones} editable avisar={avisar} esAdmin={!!onVolver} />,
@@ -222,6 +227,7 @@ export function DocenteApp({ session, perfil, onVolver }) {
         <div style={{ flex: 1, overflow: "auto", padding: 20 }}>{cargando ? <Vacio>Cargando…</Vacio> : paginas[pagina]}</div>
       </main>
       <Toast toast={toast} />
+      {!cargando && modulos.listo && modulos.activo("marcas") && <VentanaMarcar maestroId={perfil.maestro_id} onMarcado={marcado} />}
       {!cargando && <Recorrido estado={recorrido} pasos={PASOS_DOCENTE.filter((p) => modulos.activo(p.modulo))} abrirMenu={setMenu} irA={setPage} />}
     </div>
   );
@@ -242,7 +248,7 @@ export function PantallaMensaje({ titulo, texto, onSalir }) {
 }
 
 // ── Inicio ──
-function InicioDocente({ datos, setPage }) {
+function InicioDocente({ datos, setPage, maestroId, avisar, marcas, versionMarcas }) {
   const activos = datos.alumnos.filter((a) => a.estado === "activo");
   const accesos = [
     { id: "asistencia", t: "Libreta de asistencia", d: "Pasa lista de hoy y revisa los días anteriores", icon: UserCheck },
@@ -260,6 +266,7 @@ function InicioDocente({ datos, setPage }) {
         <h2 className="nav-titulo">Hola, {(datos.maestro?.nombre || "").split(" ")[0]}</h2>
         <p className="nav-intro">Todo lo de tus clases en un solo lugar. Toca una tarjeta para entrar.</p>
       </header>
+      {marcas && <MarcarEntradaSalida compacto maestroId={maestroId} avisar={avisar} irA={setPage} version={versionMarcas} />}
       <div className="nav-rejilla">
         {accesos.map((a, i) => { const Icon = a.icon; return (
           <button key={a.id} type="button" className="nav-tarjeta" onClick={() => setPage(a.id)}>
@@ -733,6 +740,7 @@ export function AdminDocentesPage({ data, showToast }) {
   const modulos = useModulos(true);
   const TABS = [
     { id: "solicitudes", label: "📥 Solicitudes", modulo: "solicitudes" },
+    { id: "marcas", label: "🕘 Entrada y salida", modulo: "marcas" },
     { id: "asistencia", label: "✅ Asistencia", modulo: "asistencia" },
     { id: "reflections", label: "💬 Reflections", modulo: "reflections" },
     { id: "reportes", label: "📋 Check list de clase", modulo: "reflections" },
@@ -746,6 +754,7 @@ export function AdminDocentesPage({ data, showToast }) {
       {TABS.map((t) => <button key={t.id} onClick={() => setTab(t.id)} style={tBtn(tabVisible === t.id)}>{t.label}</button>)}
     </div>
     {tabVisible === "solicitudes" && <AdminSolicitudes {...props} />}
+    {tabVisible === "marcas" && <AdminMarcas data={data} showToast={showToast} />}
     {tabVisible === "asistencia" && <AdminAsistencia {...props} />}
     {tabVisible === "reflections" && <AdminReflections {...props} />}
     {tabVisible === "reportes" && <AdminChecklist {...props} />}
@@ -920,6 +929,7 @@ export function useAccesosDocentes() {
   return { perfiles, recargar };
 }
 
+const TIPO_ACCESO = { docente: "Portal docente", marketing: "Marketing relacional", rrhh: "Recursos humanos" };
 export function AccesoDocente({ maestro, perfiles, recargar, showToast }) {
   const [modal, setModal] = useState(null); // "crear" | "contrasena"
   const [form, setForm] = useState({ email: "", password: "", tipo: "docente" });
@@ -935,13 +945,14 @@ export function AccesoDocente({ maestro, perfiles, recargar, showToast }) {
       if (modal === "crear") {
         r = await llamarApiDocentes({ accion: "crear", maestro_id: maestro.id, email: form.email, password: form.password });
         // Acceso de Marketing relacional: la cuenta se crea igual y se le cambia el rol
-        if (form.tipo === "marketing" && !r?.vinculado) {
-          const { error: eR } = await supabase.from("perfiles").update({ rol: "marketing" }).eq("maestro_id", maestro.id).eq("rol", "docente");
-          if (eR) throw new Error("La cuenta se creó como docente, pero no se pudo pasar a Marketing relacional: " + eR.message + ". ¿Ya se ejecutó supabase/marketing_relacional.sql?");
+        // Acceso de Recursos humanos (solo ver): igual, con el rol "rrhh"
+        if ((form.tipo === "marketing" || form.tipo === "rrhh") && !r?.vinculado) {
+          const { error: eR } = await supabase.from("perfiles").update({ rol: form.tipo }).eq("maestro_id", maestro.id).eq("rol", "docente");
+          if (eR) throw new Error(`La cuenta se creó como docente, pero no se pudo pasar a ${TIPO_ACCESO[form.tipo]}: ${eR.message}. ¿Ya se ejecutó supabase/${form.tipo === "rrhh" ? "recursos_humanos" : "marketing_relacional"}.sql?`);
         }
       }
       else r = await llamarApiDocentes({ accion: "contrasena", maestro_id: maestro.id, password: form.password });
-      showToast(r?.vinculado ? `✓ Cuenta de administración vinculada a ${maestro.nombre}. Recarga la página (Ctrl + Shift + R) y usa el botón “Vista docente” de arriba.` : modal === "crear" ? `✓ Acceso ${form.tipo === "marketing" ? "de Marketing relacional " : ""}creado para ${maestro.nombre}` : "✓ Contraseña cambiada");
+      showToast(r?.vinculado ? `✓ Cuenta de administración vinculada a ${maestro.nombre}. Recarga la página (Ctrl + Shift + R) y usa el botón “Vista docente” de arriba.` : modal === "crear" ? `✓ Acceso ${form.tipo !== "docente" ? "de " + TIPO_ACCESO[form.tipo] + " " : ""}creado para ${maestro.nombre}` : "✓ Contraseña cambiada");
       setModal(null); recargar();
     } catch (e) { showToast(e.message, "error"); }
     setOcupado(false);
@@ -952,12 +963,12 @@ export function AccesoDocente({ maestro, perfiles, recargar, showToast }) {
     try { await llamarApiDocentes({ accion: "quitar", maestro_id: maestro.id }); showToast("Acceso quitado", "error"); recargar(); }
     catch (e) { showToast(e.message, "error"); }
   };
-  const copiar = () => { const t = `${(modal === "crear" ? form.tipo : acceso?.rol) === "marketing" ? "Marketing relacional" : "Portal docente"} Seeds\n${window.location.origin}\nCorreo: ${modal === "crear" ? form.email : acceso?.email}\nContraseña: ${form.password}`; navigator.clipboard?.writeText(t).then(() => showToast("✓ Datos copiados para enviar al docente")).catch(() => {}); };
+  const copiar = () => { const t = `${TIPO_ACCESO[modal === "crear" ? form.tipo : acceso?.rol] || "Portal docente"} Seeds\n${window.location.origin}\nCorreo: ${modal === "crear" ? form.email : acceso?.email}\nContraseña: ${form.password}`; navigator.clipboard?.writeText(t).then(() => showToast("✓ Datos copiados para enviar al docente")).catch(() => {}); };
 
   return (<>
     {acceso ? (
       <div style={{ display: "flex", gap: 4, alignItems: "center", flexWrap: "wrap" }}>
-        <span title={acceso.email} style={badge(acceso.rol === "admin" ? "#7C3AED" : acceso.rol === "marketing" ? "#D9641E" : "#059669")}>{acceso.rol === "admin" ? "★ Admin · " : acceso.rol === "marketing" ? "♥ Marketing · " : "✓ "}{acceso.email}</span>
+        <span title={acceso.email} style={badge(acceso.rol === "admin" ? "#7C3AED" : acceso.rol === "marketing" || acceso.rol === "rrhh" ? "#D9641E" : "#059669")}>{acceso.rol === "admin" ? "★ Admin · " : acceso.rol === "marketing" ? "♥ Marketing · " : acceso.rol === "rrhh" ? "👁 RR. HH. · " : "✓ "}{acceso.email}</span>
         {acceso.rol !== "admin" && <button onClick={() => abrir("contrasena")} title="Cambiar contraseña" style={{ background: "none", border: "none", cursor: "pointer", padding: 3 }}><KeyRound size={14} color="#64748B" /></button>}
         <button onClick={quitar} title="Quitar acceso" style={{ background: "none", border: "none", cursor: "pointer", padding: 3 }}><X size={14} color="#EF4444" /></button>
       </div>
@@ -970,7 +981,7 @@ export function AccesoDocente({ maestro, perfiles, recargar, showToast }) {
         <p style={{ fontSize: 12, color: "#64748B", margin: "0 0 14px" }}>{maestro.nombre}</p>
         {modal === "crear" && <div style={{ marginBottom: 12 }}><label style={label}>Tipo de acceso</label>
           <div style={{ display: "grid", gap: 6 }}>
-            {[["docente", "Portal docente", "Sus grupos: asistencia, bitácora, reflections, solicitudes."], ["marketing", "Marketing relacional", "Alumnos dados de baja y encuestas a las familias. Si tiene grupos, también ve su portal docente. Sin cobros ni finanzas."]].map(([v, t, d]) => (
+            {[["docente", "Portal docente", "Sus grupos: asistencia, bitácora, reflections, solicitudes."], ["marketing", "Marketing relacional", "Alumnos dados de baja y encuestas a las familias. Si tiene grupos, también ve su portal docente. Sin cobros ni finanzas."], ["rrhh", "Recursos humanos (solo ver)", "Solo ve gráficas: entrada y salida de docentes, quién pasa lista y resultados de Marketing. No puede cambiar nada. Sin cobros, finanzas ni salarios."]].map(([v, t, d]) => (
               <label key={v} style={{ display: "flex", gap: 8, alignItems: "flex-start", padding: "8px 10px", border: "1px solid " + (form.tipo === v ? "#EAB28C" : "#E2E8F0"), background: form.tipo === v ? "#FFF8F2" : "#fff", borderRadius: 8, cursor: "pointer", fontSize: 13 }}>
                 <input type="radio" name="tipo-acceso" checked={form.tipo === v} onChange={() => setForm({ ...form, tipo: v })} style={{ accentColor: NAR, marginTop: 3 }} />
                 <span><b style={{ color: "#1E293B" }}>{t}</b><span style={{ display: "block", fontSize: 11.5, color: "#64748B" }}>{d}</span></span>
