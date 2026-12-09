@@ -17,6 +17,8 @@ import { btn, btnO, vidrio } from "./estilo";
 // ════════════════════════════════════════════════════════════
 export const NOVEDADES = [
   // ── Publicado el 9-dic-2026 ──
+  { id: "2026-12-09-rrhh", rol: "admin", fecha: "2026-12-09", titulo: "Recursos humanos con gráficas", ir: "rrhh", modulo: "rrhh",
+    texto: "En Escuela y alumnado → Recursos humanos vea las horas de entrada y salida de cada docente, quién pasa lista y quién no, y las gráficas de Marketing relacional. En Maestros → Dar acceso puede crear una cuenta de solo lectura para verlo." },
   { id: "2026-12-09-marcas-docente", rol: "docente", fecha: "2026-12-09", titulo: "Marque su entrada y salida", ir: "marcas", modulo: "marcas",
     texto: "Al llegar y al irse de la escuela, toque “Marcar entrada” o “Marcar salida” en Inicio. Se usa la ubicación del teléfono: el navegador le pedirá permiso la primera vez." },
   { id: "2026-12-09-marcas-admin", rol: "admin", fecha: "2026-12-09", titulo: "Entrada y salida de docentes", ir: "docentes", modulo: "marcas",

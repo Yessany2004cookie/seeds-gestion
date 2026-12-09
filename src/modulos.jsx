@@ -18,6 +18,7 @@ export const MODULOS = [
   { id: "bitacoras", padre: "docentes", titulo: "Bitácoras", texto: "Lo que cada maestro trabajó en clase." },
   { id: "reflections", padre: "docentes", titulo: "Reflections y check list de clase", texto: "Reflexiones de los maestros y el check list de cada clase." },
   { id: "solicitudes", padre: "docentes", titulo: "Solicitudes de docentes", texto: "Permisos, materiales u otros pedidos de los maestros." },
+  { id: "rrhh", titulo: "Recursos humanos", texto: "Tablero con gráficas: entrada y salida de docentes, quién pasa lista y resultados de Marketing relacional. Incluye el acceso de solo lectura." },
   { id: "recordatorios", titulo: "Recordatorios", texto: "Avisos de cobro a padres por WhatsApp o correo." },
   { id: "materiales", titulo: "Materiales", texto: "Venta de libros y materiales a los alumnos." },
   { id: "graduacion", titulo: "Graduación", texto: "Cobros y gastos de graduación." },
