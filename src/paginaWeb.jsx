@@ -39,7 +39,7 @@ const correr = (doc, lista, tema) => { if (!fnAplicar) fnAplicar = new Function(
 const seedsAplicar = (doc, lista) => correr(doc, lista, null);
 const VACIO = { paginas: {}, css: "", html: "", tema: null };
 const NOMBRES = { "/": "Inicio", "/conocenos/": "Conócenos", "/programas/": "Programas", "/programas/presencial/": "Programas · Inglés presencial", "/programas/online/": "Programas · Seeds Online", "/programas/tech/": "Programas · Seeds Tech", "/docentes/": "Docentes", "/galeria/": "Galería", "/preguntas-frecuentes/": "Preguntas frecuentes" };
-const NOMBRE_TIPO = { texto: "Texto", html: "Texto con formato", img: "Foto", fondo: "Foto de fondo", enlace: "Enlace", ocultar: "Oculto", duplicar: "Copia de sección", despues: "Sección nueva", antes: "Sección nueva", mover: "Sección movida", color: "Color de letra", colorFondo: "Color de fondo" };
+const NOMBRE_TIPO = { texto: "Texto", html: "Texto con formato", img: "Foto", fondo: "Foto de fondo", enlace: "Enlace", ocultar: "Oculto", duplicar: "Copia de sección", despues: "Sección nueva", antes: "Sección nueva", mover: "Sección movida", quitar: "Sección borrada", color: "Color de letra", colorFondo: "Color de fondo" };
 const NOMBRES_ID = { niveles: "Niveles", docentes: "Docentes", galeria: "Galería", contacto: "Contacto" };
 const COLORES_BASE = { naranja: "#f45a06", azul: "#0a2463" };
 const PALETAS = [
@@ -571,7 +571,12 @@ export function PaginaWeb({ showToast }) {
       if (id) {
         if (!confirm(`¿Borrar la sección «${x.nombre}»?`)) return;
         const marca = `"${id}"`;
-        ponerLista((estado.current.datos.paginas[estado.current.ruta] || []).filter((c) => !(c.sel.includes(marca) || (["despues", "antes"].includes(c.tipo) && String(c.valor).includes(`data-seeds=${marca}`)) || (c.tipo === "duplicar" && c.valor === id) || (c.tipo === "mover" && c.valor?.ref?.includes(marca)))));
+        const l = estado.current.datos.paginas[estado.current.ruta] || [];
+        const crea = (c) => (["despues", "antes"].includes(c.tipo) && String(c.valor).includes(`data-seeds=${marca}`)) || (c.tipo === "duplicar" && c.valor === id);
+        // Otras secciones nuevas pueden estar "colgadas" de esta (se agregaron debajo de ella o se movieron junto a ella)
+        const depende = (c) => !crea(c) && ((["despues", "antes", "duplicar"].includes(c.tipo) && c.sel.includes(marca)) || (c.tipo === "mover" && c.valor?.ref?.includes(marca)));
+        if (!l.some(depende)) ponerLista(l.filter((c) => !(crea(c) || c.sel.includes(marca))));
+        else ponerLista([...l.filter((c) => !(c.sel.includes(marca) && !depende(c) && c.tipo !== "mover")), { sel: `[data-seeds=${marca}]`, tipo: "quitar", valor: "" }]);
       } else {
         if (!confirm(`«${x.nombre}» es parte de su página original: se va a ocultar (no se pierde, la puede volver a mostrar). ¿Seguir?`)) return;
         poner({ sel: x.sel, tipo: "ocultar", valor: "" }, true);

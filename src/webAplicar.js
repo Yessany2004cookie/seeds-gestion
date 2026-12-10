@@ -8,7 +8,7 @@
 // Tipos: texto, html, img (también video/iframe), fondo, enlace, ocultar,
 // duplicar (valor = id de la copia), despues / antes (HTML de una sección
 // nueva), mover (valor = { donde: "antes"|"despues", ref: selector }),
-// color, colorFondo.
+// quitar (borra una sección agregada de la que dependen otras), color, colorFondo.
 // Además "tema" (colores de toda la página) y las secciones nuevas usan
 // SECCIONES_CSS, que va siempre en la página.
 // ════════════════════════════════════════════════════════════
@@ -25,6 +25,7 @@ else if(c.tipo==='duplicar'){var k=el.cloneNode(true);k.removeAttribute('id');k.
 else if(c.tipo==='despues'){el.insertAdjacentHTML('afterend',c.valor);}
 else if(c.tipo==='antes'){el.insertAdjacentHTML('beforebegin',c.valor);}
 else if(c.tipo==='mover'){var r=null;try{r=doc.querySelector(c.valor.ref);}catch(e){}if(r&&r!==el&&!el.contains(r)){r.parentNode.insertBefore(el,c.valor.donde==='antes'?r:r.nextSibling);}}
+else if(c.tipo==='quitar'){el.parentNode.removeChild(el);}
 else if(c.tipo==='color'){el.style.setProperty('color',c.valor,'important');}
 else if(c.tipo==='colorFondo'){el.style.setProperty('background-color',c.valor,'important');el.style.setProperty('background-image','none','important');}}}
 function seedsTema(doc,t){if(!t)return;var fam=[];
@@ -33,12 +34,15 @@ function hsl(r,g,b){r/=255;g/=255;b/=255;var M=Math.max(r,g,b),m=Math.min(r,g,b)
 function rgb(h,s,l){function f(n){var k=(n+h/30)%12,a=s*Math.min(l,1-l);return Math.round(255*(l-a*Math.max(-1,Math.min(k-3,9-k,1))));}return[f(0),f(8),f(4)];}
 [['naranja','#f45a06'],['azul','#0a2463']].forEach(function(p){if(t[p[0]]&&t[p[0]].toLowerCase()!==p[1]){var b=hsl.apply(null,hx(p[1])),n=hsl.apply(null,hx(t[p[0]]));fam.push({b:b,n:n});}});
 if(!fam.length)return;
-function cambia(txt){return txt.replace(/rgba?\\(\\s*(\\d+),\\s*(\\d+),\\s*(\\d+)(\\s*,\\s*[\\d.]+)?\\s*\\)/g,function(all,r,g,b,a){var c=hsl(+r,+g,+b);for(var i=0;i<fam.length;i++){var f=fam[i],dh=Math.abs(c[0]-f.b[0]);dh=Math.min(dh,360-dh);if(dh<14&&c[1]>.45&&Math.abs(c[2]-f.b[2])<.3){var l=Math.max(0,Math.min(1,f.n[2]*(c[2]/f.b[2]))),x=rgb(f.n[0],Math.min(1,f.n[1]*(c[1]/f.b[1])),l);return(a?'rgba(':'rgb(')+x.join(',')+(a||'')+')';}}return all;});}
-var P=['color','background-color','background-image','border-color','border-top-color','border-bottom-color','border-left-color','border-right-color','box-shadow','outline-color','fill','stroke','text-decoration-color','background'];
-function estilo(s){for(var j=0;j<P.length;j++){var v=s.getPropertyValue(P[j]);if(v&&v.indexOf('rgb')>=0){var nv=cambia(v);if(nv!==v)s.setProperty(P[j],nv,s.getPropertyPriority(P[j]));}}}
-function reglas(rs){for(var i=0;i<rs.length;i++){var r=rs[i];if(r.style)estilo(r.style);if(r.cssRules)reglas(r.cssRules);}}
+function mapa(r,g,b,a){var c=hsl(r,g,b);for(var i=0;i<fam.length;i++){var f=fam[i],dh=Math.abs(c[0]-f.b[0]);dh=Math.min(dh,360-dh);if(dh<14&&c[1]>.45&&Math.abs(c[2]-f.b[2])<.3){var l=Math.max(0,Math.min(1,f.n[2]*(c[2]/f.b[2]))),x=rgb(f.n[0],Math.min(1,f.n[1]*(c[1]/f.b[1])),l);return(a?'rgba(':'rgb(')+x.join(',')+(a||'')+')';}}return null;}
+function cambia(txt){return txt.replace(/rgba?\\(\\s*(\\d+),\\s*(\\d+),\\s*(\\d+)(\\s*,\\s*[\\d.]+)?\\s*\\)/g,function(all,r,g,b,a){return mapa(+r,+g,+b,a)||all;}).replace(/#([0-9a-f]{6}|[0-9a-f]{3})\\b/gi,function(all,h){if(h.length===3)h=h[0]+h[0]+h[1]+h[1]+h[2]+h[2];var v=hx(h);return mapa(v[0],v[1],v[2])||all;});}
+function estilo(s){for(var j=0;j<s.length;j++){var p=s[j],v=s.getPropertyValue(p);if(v&&(v.indexOf('rgb')>=0||v.indexOf('#')>=0)){try{var nv=cambia(v);if(nv!==v)s.setProperty(p,nv,s.getPropertyPriority(p));}catch(e){}}}}
+function reglas(rs){for(var i=0;i<rs.length;i++){var r=rs[i];try{if(r.style)estilo(r.style);if(r.cssRules)reglas(r.cssRules);}catch(e){}}}
 for(var i=0;i<doc.styleSheets.length;i++){var sh=doc.styleSheets[i];if(sh.ownerNode&&sh.ownerNode.id==='seeds-tema-no')continue;try{reglas(sh.cssRules);}catch(e){}}
-var els=doc.querySelectorAll('[style]');for(var k=0;k<els.length;k++)estilo(els[k].style);}`;
+var els=doc.querySelectorAll('[style]');for(var k=0;k<els.length;k++)estilo(els[k].style);
+try{new doc.defaultView.MutationObserver(function(ms){for(var i=0;i<ms.length;i++){var t=ms[i].target;if(t.style)estilo(t.style);}}).observe(doc.documentElement,{subtree:true,attributes:true,attributeFilter:['style']});}catch(e){}
+try{new doc.defaultView.MutationObserver(function(){for(var i=0;i<doc.styleSheets.length;i++){var sh=doc.styleSheets[i];if(sh.__seeds)continue;sh.__seeds=1;try{reglas(sh.cssRules);}catch(e){}}}).observe(doc.head,{childList:true});}catch(e){}
+for(var z=0;z<doc.styleSheets.length;z++)doc.styleSheets[z].__seeds=1;}`;
 
 // Estilo de las secciones nuevas: el mismo de la página (vidrio suave,
 // azul marino #0A2463, naranja #F45A06, títulos Bitter, texto Inter/Poppins).
