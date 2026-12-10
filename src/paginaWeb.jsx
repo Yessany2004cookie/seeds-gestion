@@ -1,21 +1,19 @@
 // ════════════════════════════════════════════════════════════
-// PÁGINA WEB — constructor tipo Site123 / WordPress
+// PÁGINA WEB — editar la página ORIGINAL de la escuela
 //
-// Marketing y administración arman la página pública de la escuela:
-// páginas, secciones (bloques) que se agregan, mueven, ocultan o borran,
-// colores, letras, fotos y textos, con VISTA PREVIA EN VIVO (computadora
-// o teléfono). Pestaña Código para un desarrollador: el sitio completo
-// en JSON, CSS propio y bloques de HTML.
-// Todo el sitio se guarda en web_contenido (clave "sitio"); cada vez que
-// se publica, la versión anterior queda en web_historial.
-// La página pública es sitio.html (src/web/Sitio.jsx): la vista previa
-// usa exactamente el mismo código.
-// BD: supabase/pagina_web.sql
+// Marketing y administración ven su misma página web (la de siempre) y
+// tocan cualquier texto, foto, enlace o bloque para cambiarlo ahí mismo:
+// cambiar texto o foto, enlace, colores, ocultar, duplicar (por ejemplo
+// un aviso) y, para un desarrollador, editar HTML, insertar HTML y CSS.
+// La página no se copia ni se rehace: se guardan solo los CAMBIOS
+// (web_contenido, clave "ediciones") y middleware.js los aplica sobre la
+// página original al servirla en seeds-english-school.vercel.app.
+// Vista previa: /web-original/<ruta> (la original sin cambios, mismo dominio).
 // ════════════════════════════════════════════════════════════
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "./supabaseClient";
-import { Plus, Trash2, ArrowUp, ArrowDown, ExternalLink, Upload, History, Eye, EyeOff, Save, Undo2, ImageOff, Globe, ChevronLeft, Copy, Monitor, Smartphone, Palette, FileText, Code2, Layers, Pencil, Home, LayoutGrid, Users, BarChart3, Cpu, AlignLeft, Images, HelpCircle, Phone, MousePointerClick } from "lucide-react";
-import { TIPOS, LETRAS, bloqueNuevo, sitioInicial, nuevoId } from "./web/sitioDatos";
+import { ExternalLink, Upload, History, Save, Undo2, ImageOff, Globe, Monitor, Smartphone, MousePointer2, Navigation, EyeOff, Copy, Trash2, Code2, Type, Image as ImageIcon, Link2, Palette, X, ListChecks } from "lucide-react";
+import { seedsAplicar, normalizarRuta } from "./webAplicar";
 import "./resumenMes.css";
 import "./desercion.css";
 import "./marketing.css";
@@ -24,15 +22,32 @@ import "./navegacion.css";
 import "./paginaWeb.css";
 
 export const URL_PAGINA_WEB = "https://seeds-english-school.vercel.app/";
-const URL_PREVIA = "/sitio.html?previa=1";
+const HOST_PUBLICO = "seeds-english-school.vercel.app";
 const fechaHora = (f) => (f ? new Date(f).toLocaleString("es-HN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-const dos = (n) => String(n).padStart(2, "0");
-const ICONOS = { Home, LayoutGrid, Users, BarChart3, Cpu, AlignLeft, Images, HelpCircle, Phone, MousePointerClick, Code2 };
-const Icono = ({ n, size = 18 }) => { const I = ICONOS[n] || Layers; return <I size={size} />; };
-const mover = (xs, i, d) => { const l = [...xs]; const j = i + d; if (j < 0 || j >= l.length) return xs; [l[i], l[j]] = [l[j], l[i]]; return l; };
+const VACIO = { paginas: {}, css: "", html: "" };
+const NOMBRES = { "/": "Inicio", "/conocenos/": "Conócenos", "/programas/": "Programas", "/programas/presencial/": "Programas · Inglés presencial", "/programas/online/": "Programas · Seeds Online", "/programas/tech/": "Programas · Seeds Tech", "/docentes/": "Docentes", "/galeria/": "Galería", "/preguntas-frecuentes/": "Preguntas frecuentes" };
+const NOMBRE_TIPO = { texto: "Texto", html: "Contenido (HTML)", img: "Foto", fondo: "Foto de fondo", enlace: "Enlace", ocultar: "Oculto", duplicar: "Duplicado", despues: "HTML agregado", color: "Color de letra", colorFondo: "Color de fondo" };
 
-// Achica la foto (máx. 1600 px, JPG) para que la página cargue rápido
+// Selector CSS estable para un elemento de la página
+function selectorDe(el) {
+  const doc = el.ownerDocument;
+  const partes = [];
+  while (el && el.nodeType === 1 && el !== doc.body && el !== doc.documentElement) {
+    if (el.id && !/^\d/.test(el.id) && doc.querySelectorAll("#" + CSS.escape(el.id)).length === 1) { partes.unshift("#" + CSS.escape(el.id)); break; }
+    const did = el.getAttribute("data-id");
+    if (did && doc.querySelectorAll(`[data-id="${CSS.escape(did)}"]`).length === 1) { partes.unshift(`[data-id="${CSS.escape(did)}"]`); break; }
+    const tag = el.tagName.toLowerCase();
+    let n = 1, h = el;
+    while ((h = h.previousElementSibling)) if (h.tagName === el.tagName) n++;
+    partes.unshift(`${tag}:nth-of-type(${n})`);
+    el = el.parentElement;
+  }
+  if (partes.length && !/^[#[]/.test(partes[0])) partes.unshift("body");
+  return partes.join(" > ");
+}
+const fondoDe = (el) => { const m = (el.ownerDocument.defaultView.getComputedStyle(el).backgroundImage || "").match(/url\(["']?([^"')]+)/); return m ? m[1] : ""; };
+const aHex = (c) => { const m = (c || "").match(/[\d.]+/g); if (!m || m.length < 3 || (m.length > 3 && Number(m[3]) === 0)) return ""; return "#" + m.slice(0, 3).map((x) => Number(x).toString(16).padStart(2, "0")).join(""); };
 async function achicar(file) {
   if (!/^image\/(jpeg|png|webp)$/.test(file.type)) return file;
   try {
@@ -95,370 +110,272 @@ function Historial({ clave, onElegir, onCerrar }) {
 }
 
 
-// ── Un campo del formulario ──
-function Campo({ c, datos, onCambio, carpeta, showToast }) {
-  if (c.si && !c.si(datos)) return null;
-  const v = datos[c.k];
-  const id = `pw-${carpeta}-${c.k}`;
-  if (c.t === "si") return <label className="pw-si"><input type="checkbox" checked={!!v} onChange={(e) => onCambio(c.k, e.target.checked)} />{c.label}</label>;
-  return (
-    <div className="pw-campo">
-      <label htmlFor={id} className="pw-lab">{c.label}</label>
-      {c.t === "parrafo" && <textarea id={id} className="pw-input" rows={3} value={v || ""} onChange={(e) => onCambio(c.k, e.target.value)} />}
-      {c.t === "codigo" && <textarea id={id} className="pw-input pw-code" rows={10} spellCheck={false} value={v || ""} onChange={(e) => onCambio(c.k, e.target.value)} />}
-      {(c.t === "texto" || c.t === "enlace") && <input id={id} className="pw-input" type="text" inputMode={c.t === "enlace" ? "url" : undefined} placeholder={c.ph || ""} value={v ?? ""} onChange={(e) => onCambio(c.k, e.target.value)} />}
-      {c.t === "porcentaje" && <div className="pw-pct"><input id={id} type="range" min="0" max="100" step="5" value={v ?? 0} onChange={(e) => onCambio(c.k, Number(e.target.value))} /><b>{v ?? 0}%</b></div>}
-      {c.t === "opcion" && <div className="pw-opc">{c.opciones.map(([val, et]) => <button type="button" key={val} className={String(v) === val ? "on" : ""} onClick={() => onCambio(c.k, val)}>{et}</button>)}</div>}
-      {c.t === "foto" && <CampoFoto valor={v} carpeta={carpeta} showToast={showToast} onCambio={(u) => onCambio(c.k, u)} />}
-    </div>
-  );
-}
 
-function CampoColor({ label, valor, onCambio, vacio }) {
-  return (
-    <div className="pw-color">
-      <input type="color" value={valor || "#ffffff"} onChange={(e) => onCambio(e.target.value)} aria-label={label} />
-      <div><span className="pw-lab">{label}</span><input className="pw-input pw-hex" value={valor || ""} placeholder={vacio || "Automático"} onChange={(e) => onCambio(e.target.value)} /></div>
-      {vacio && valor && <button type="button" className="dm-btn sec chico" onClick={() => onCambio("")}>Quitar</button>}
-    </div>
-  );
-}
-
-// ── Lista de elementos dentro de una sección (tarjetas, fotos, personas…) ──
-function Elementos({ s, tipo, onCambio, showToast }) {
-  const [abierto, setAbierto] = useState(-1);
-  const items = s.items || [];
-  const poner = (l) => onCambio("items", l);
-  const nombre = (x) => x.titulo || x.nombre || x.pregunta || x.texto || "";
-  return (
-    <div className="pw-elems">
-      <div className="pw-elems-cab"><b>Elementos ({items.length})</b><button type="button" className="dm-btn sec chico" onClick={() => { poner([...items, { ...tipo.item }]); setAbierto(items.length); }}><Plus size={14} />Agregar</button></div>
-      {items.map((x, i) => { const oculto = x.visible === false; return (
-        <div key={i} className={"pw-item" + (abierto === i ? " abierto" : "") + (oculto ? " oculto" : "")}>
-          <div className="pw-item-cab">
-            <button type="button" className="pw-item-t" onClick={() => setAbierto(abierto === i ? -1 : i)} aria-expanded={abierto === i}>
-              {x.foto ? <img src={x.foto} alt="" /> : <span className="pw-mini"><ImageOff size={14} /></span>}
-              <span className="pw-item-n">{nombre(x) || <em>Sin título</em>}{oculto && <small> · oculto</small>}</span>
-            </button>
-            <div className="pw-item-acc">
-              <button type="button" title={oculto ? "Mostrar" : "Ocultar"} aria-label={oculto ? "Mostrar" : "Ocultar"} onClick={() => poner(items.map((y, j) => (j === i ? { ...y, visible: oculto } : y)))}>{oculto ? <EyeOff size={16} /> : <Eye size={16} />}</button>
-              <button type="button" title="Subir" aria-label="Subir" disabled={i === 0} onClick={() => { poner(mover(items, i, -1)); setAbierto(i - 1); }}><ArrowUp size={16} /></button>
-              <button type="button" title="Bajar" aria-label="Bajar" disabled={i === items.length - 1} onClick={() => { poner(mover(items, i, 1)); setAbierto(i + 1); }}><ArrowDown size={16} /></button>
-              <button type="button" title="Quitar" aria-label="Quitar" className="rojo" onClick={() => { if (confirm("¿Quitar este elemento?")) { poner(items.filter((_, j) => j !== i)); setAbierto(-1); } }}><Trash2 size={16} /></button>
-            </div>
-          </div>
-          {abierto === i && <div className="pw-form">{tipo.itemCampos.map((c) => <Campo key={c.k} c={c} datos={x} carpeta={s.tipo} showToast={showToast} onCambio={(k, v) => poner(items.map((y, j) => (j === i ? { ...y, [k]: v } : y)))} />)}</div>}
-        </div>
-      ); })}
-    </div>
-  );
-}
-
-// ── Pestaña Secciones ──
-function Secciones({ pagina, setPagina, sel, setSel, showToast }) {
-  const [agregar, setAgregar] = useState(false);
-  const secs = pagina.secciones;
-  const poner = (l) => setPagina({ ...pagina, secciones: l });
-  const s = secs.find((x) => x.id === sel);
-
-  if (agregar) return (
-    <div>
-      <button type="button" className="pw-volver" onClick={() => setAgregar(false)}><ChevronLeft size={16} />Volver</button>
-      <div className="nav-eyebrow" style={{ marginBottom: 12 }}><Plus size={14} />Agregar sección a «{pagina.titulo}»</div>
-      <div className="nav-rejilla pw-tipos">
-        {Object.entries(TIPOS).map(([k, t], i) => (
-          <button key={k} type="button" className="nav-tarjeta" onClick={() => { const n = bloqueNuevo(k); poner([...secs, n]); setSel(n.id); setAgregar(false); }}>
-            <span className="nav-linea" aria-hidden="true" />
-            <span className="nav-cabeza"><span className="nav-num">{dos(i + 1)}</span><span className="nav-icono"><Icono n={t.icon} /></span></span>
-            <span className="nav-nombre">{t.label}</span>
-            <span className="nav-texto">{t.desc}</span>
-            <span className="nav-entrar">Agregar<span className="nav-flecha">→</span></span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-
-  if (s) {
-    const tipo = TIPOS[s.tipo];
-    const cambiar = (k, v) => poner(secs.map((x) => (x.id === s.id ? { ...x, [k]: v } : x)));
-    return (
-      <div>
-        <button type="button" className="pw-volver" onClick={() => setSel("")}><ChevronLeft size={16} />Todas las secciones</button>
-        <div className="pw-sec-cab"><span className="nav-icono"><Icono n={tipo.icon} /></span><div><div className="nav-eyebrow">{tipo.label}</div><b>{s.titulo || tipo.label}</b></div></div>
-        <div className="pw-panel"><div className="pw-form">{tipo.campos.map((c) => <Campo key={c.k} c={c} datos={s} onCambio={cambiar} carpeta={s.tipo} showToast={showToast} />)}</div></div>
-        {tipo.item && <Elementos s={s} tipo={tipo} onCambio={cambiar} showToast={showToast} />}
-        <div className="pw-panel">
-          <div className="pw-lab" style={{ marginBottom: 10, display: "flex", gap: 6, alignItems: "center" }}><Palette size={15} />Colores de esta sección</div>
-          <div className="pw-form">
-            <CampoColor label="Fondo" vacio="Del diseño general" valor={s.estilo?.fondo} onCambio={(v) => cambiar("estilo", { ...s.estilo, fondo: v })} />
-            <CampoColor label="Letras" vacio="Del diseño general" valor={s.estilo?.texto} onCambio={(v) => cambiar("estilo", { ...s.estilo, texto: v })} />
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div>
-      <div className="pw-lista">
-        {secs.map((x, i) => { const t = TIPOS[x.tipo] || {}; const oculto = x.visible === false; return (
-          <div key={x.id} className={"pw-item pw-secitem" + (oculto ? " oculto" : "")}>
-            <div className="pw-item-cab">
-              <button type="button" className="pw-item-t" onClick={() => setSel(x.id)}>
-                <span className="nav-num">{dos(i + 1)}</span>
-                <span className="nav-icono pw-ic"><Icono n={t.icon} size={16} /></span>
-                <span className="pw-item-n">{x.titulo || t.label}<small>{t.label}{oculto ? " · oculta" : ""}</small></span>
-              </button>
-              <div className="pw-item-acc">
-                <button type="button" title="Editar" aria-label="Editar" onClick={() => setSel(x.id)}><Pencil size={16} /></button>
-                <button type="button" title={oculto ? "Mostrar" : "Ocultar"} aria-label={oculto ? "Mostrar" : "Ocultar"} onClick={() => poner(secs.map((y) => (y.id === x.id ? { ...y, visible: oculto } : y)))}>{oculto ? <EyeOff size={16} /> : <Eye size={16} />}</button>
-                <button type="button" title="Subir" aria-label="Subir" disabled={i === 0} onClick={() => poner(mover(secs, i, -1))}><ArrowUp size={16} /></button>
-                <button type="button" title="Bajar" aria-label="Bajar" disabled={i === secs.length - 1} onClick={() => poner(mover(secs, i, 1))}><ArrowDown size={16} /></button>
-                <button type="button" title="Duplicar" aria-label="Duplicar" onClick={() => { const l = [...secs]; l.splice(i + 1, 0, { ...JSON.parse(JSON.stringify(x)), id: nuevoId() }); poner(l); }}><Copy size={16} /></button>
-                <button type="button" title="Borrar" aria-label="Borrar" className="rojo" onClick={() => { if (confirm(`¿Borrar la sección «${x.titulo || t.label}»?`)) poner(secs.filter((y) => y.id !== x.id)); }}><Trash2 size={16} /></button>
-              </div>
-            </div>
-          </div>
-        ); })}
-      </div>
-      <button type="button" className="dm-btn nar pw-agregar" onClick={() => setAgregar(true)}><Plus size={15} />Agregar sección</button>
-    </div>
-  );
-}
-
-// ── Pestaña Diseño (colores, letras, logo, contacto) ──
-const PALETAS = [
-  ["Seeds", { primario: "#D9641E", secundario: "#1B2A4A", fondo: "#FFFFFF", fondo2: "#F6F3EF", texto: "#1F2937" }],
-  ["Bosque", { primario: "#2F7D4F", secundario: "#173A2A", fondo: "#FFFFFF", fondo2: "#EFF5F0", texto: "#1C2B22" }],
-  ["Océano", { primario: "#1E7FD9", secundario: "#0F2A4A", fondo: "#FFFFFF", fondo2: "#EEF4FA", texto: "#1B2533" }],
-  ["Uva", { primario: "#7C3AED", secundario: "#2A1B4A", fondo: "#FFFFFF", fondo2: "#F4F0FB", texto: "#231B33" }],
-  ["Noche", { primario: "#F2A66E", secundario: "#111317", fondo: "#1E2125", fondo2: "#26292E", texto: "#E9EDEF" }],
-];
-function Diseno({ tema, setTema, showToast }) {
-  const c = (k) => (v) => setTema({ ...tema, [k]: v });
-  const campo = (k, label, ph) => <Campo c={{ k, label, t: "texto", ph }} datos={tema} carpeta="tema" showToast={showToast} onCambio={(kk, v) => setTema({ ...tema, [kk]: v })} />;
-  return (
-    <div className="pw-form">
-      <div className="pw-panel">
-        <div className="pw-lab" style={{ marginBottom: 10 }}>Combinaciones listas</div>
-        <div className="pw-paletas">{PALETAS.map(([n, p]) => (
-          <button type="button" key={n} onClick={() => setTema({ ...tema, ...p })} className={tema.primario === p.primario && tema.fondo === p.fondo ? "on" : ""}>
-            <span>{[p.primario, p.secundario, p.fondo2].map((x) => <i key={x} style={{ background: x }} />)}</span>{n}
-          </button>
-        ))}</div>
-      </div>
-      <div className="pw-panel"><div className="pw-form">
-        <CampoColor label="Color principal (botones)" valor={tema.primario} onCambio={c("primario")} />
-        <CampoColor label="Color secundario (portada y pie)" valor={tema.secundario} onCambio={c("secundario")} />
-        <CampoColor label="Fondo" valor={tema.fondo} onCambio={c("fondo")} />
-        <CampoColor label="Fondo alterno de secciones" valor={tema.fondo2} onCambio={c("fondo2")} />
-        <CampoColor label="Letras" valor={tema.texto} onCambio={c("texto")} />
-      </div></div>
-      <div className="pw-panel"><div className="pw-form">
-        <div className="pw-campo"><label className="pw-lab">Letra de títulos</label><select className="pw-input" value={tema.letraTitulo} onChange={(e) => c("letraTitulo")(e.target.value)}>{LETRAS.map((l) => <option key={l}>{l}</option>)}</select></div>
-        <div className="pw-campo"><label className="pw-lab">Letra de textos</label><select className="pw-input" value={tema.letraTexto} onChange={(e) => c("letraTexto")(e.target.value)}>{LETRAS.map((l) => <option key={l}>{l}</option>)}</select></div>
-        <div className="pw-campo"><label className="pw-lab">Esquinas redondeadas</label><div className="pw-pct"><input type="range" min="0" max="28" value={tema.redondeo ?? 14} onChange={(e) => c("redondeo")(Number(e.target.value))} /><b>{tema.redondeo ?? 14}px</b></div></div>
-      </div></div>
-      <div className="pw-panel"><div className="pw-form">
-        {campo("nombre", "Nombre de la escuela")}
-        <Campo c={{ k: "logo", label: "Logo", t: "foto" }} datos={tema} carpeta="tema" showToast={showToast} onCambio={(k, v) => setTema({ ...tema, [k]: v })} />
-        {campo("botonMenu", "Botón del menú (WhatsApp)", "Inscríbete")}
-      </div></div>
-      <div className="pw-panel"><div className="pw-lab" style={{ marginBottom: 10 }}>Contacto y redes (sale en Contacto, en el pie y en el botón de WhatsApp)</div><div className="pw-form">
-        {campo("telefono", "Teléfono")}{campo("whatsapp", "WhatsApp (solo números, con 504)", "50489766542")}{campo("correo", "Correo")}{campo("direccion", "Dirección")}
-        {campo("lat", "Mapa: latitud", "14.480496")}{campo("lng", "Mapa: longitud", "-87.9799")}
-        {campo("facebook", "Facebook")}{campo("instagram", "Instagram")}{campo("tiktok", "TikTok")}
-      </div></div>
-    </div>
-  );
-}
-
-// ── Pestaña Páginas ──
-function Paginas({ sitio, setSitio, actual, setActual }) {
-  const ps = sitio.paginas;
-  const poner = (l) => setSitio({ ...sitio, paginas: l });
-  const cambiar = (id, k, v) => poner(ps.map((p) => (p.id === id ? { ...p, [k]: v } : p)));
-  const limpiar = (t) => t.toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
-  return (
-    <div className="pw-form">
-      {ps.map((p, i) => (
-        <div key={p.id} className={"pw-panel pw-pag" + (p.id === actual ? " on" : "")}>
-          <div className="pw-pag-cab">
-            <span className="nav-num">{dos(i + 1)}</span>
-            <input className="pw-input" value={p.titulo} aria-label="Nombre de la página" onChange={(e) => cambiar(p.id, "titulo", e.target.value)} />
-            <div className="pw-item-acc">
-              <button type="button" title="Subir" aria-label="Subir" disabled={i === 0} onClick={() => poner(mover(ps, i, -1))}><ArrowUp size={16} /></button>
-              <button type="button" title="Bajar" aria-label="Bajar" disabled={i === ps.length - 1} onClick={() => poner(mover(ps, i, 1))}><ArrowDown size={16} /></button>
-              {i > 0 && <button type="button" title="Borrar página" aria-label="Borrar página" className="rojo" onClick={() => { if (confirm(`¿Borrar la página «${p.titulo}» con todas sus secciones?`)) { poner(ps.filter((x) => x.id !== p.id)); if (actual === p.id) setActual(ps[0].id); } }}><Trash2 size={16} /></button>}
-            </div>
-          </div>
-          <div className="pw-pag-pie">
-            <span className="pw-ruta">{URL_PAGINA_WEB.replace(/^https:\/\//, "")}{i === 0 ? "" : <input className="pw-input pw-hex" value={p.ruta} aria-label="Dirección" onChange={(e) => cambiar(p.id, "ruta", limpiar(e.target.value))} />}</span>
-            <label className="pw-si"><input type="checkbox" checked={!!p.enMenu} onChange={(e) => cambiar(p.id, "enMenu", e.target.checked)} />En el menú</label>
-            <button type="button" className="dm-btn sec chico" onClick={() => setActual(p.id)}><Pencil size={14} />Editar secciones</button>
-          </div>
-        </div>
-      ))}
-      <button type="button" className="dm-btn nar pw-agregar" onClick={() => { const n = { id: nuevoId(), titulo: "Página nueva", ruta: "pagina-" + (ps.length + 1), enMenu: true, secciones: [bloqueNuevo("portada")] }; poner([...ps, n]); setActual(n.id); }}><Plus size={15} />Agregar página</button>
-      <p className="dm-nota">La primera página es la de inicio. Para enlazar una página desde un botón escriba su dirección con una barra, por ejemplo <b>/contacto</b>.</p>
-    </div>
-  );
-}
-
-// ── Pestaña Código (para un desarrollador) ──
-function Codigo({ sitio, setSitio, showToast }) {
-  const [json, setJson] = useState(() => JSON.stringify(sitio, null, 2));
-  const [error, setError] = useState("");
-  useEffect(() => { setJson(JSON.stringify(sitio, null, 2)); setError(""); }, [sitio]);
-  const aplicar = () => {
-    try {
-      const d = JSON.parse(json);
-      if (!d.tema || !Array.isArray(d.paginas) || !d.paginas.length) throw new Error("Debe tener «tema» y al menos una página en «paginas».");
-      setSitio(d); setError(""); showToast("Código aplicado a la vista previa");
-    } catch (e) { setError(e.message); }
-  };
-  return (
-    <div className="pw-form">
-      <div className="pw-panel">
-        <div className="pw-lab" style={{ marginBottom: 6 }}>CSS propio (se aplica a toda la página)</div>
-        <p className="dm-nota" style={{ margin: "0 0 8px" }}>Todo está dentro de <code>.sw</code>. Cada sección tiene <code>#s-&lt;id&gt;</code> y la clase <code>.sw-t-&lt;tipo&gt;</code>. Variables: <code>--sw-pri</code>, <code>--sw-sec</code>, <code>--sw-fondo</code>, <code>--sw-texto</code>.</p>
-        <textarea className="pw-input pw-code" rows={8} spellCheck={false} value={sitio.tema.css || ""} onChange={(e) => setSitio({ ...sitio, tema: { ...sitio.tema, css: e.target.value } })} placeholder=".sw-portada h1 { text-transform: uppercase; }" />
-      </div>
-      <div className="pw-panel">
-        <div className="pw-lab" style={{ marginBottom: 6 }}>Sitio completo (JSON)</div>
-        <p className="dm-nota" style={{ margin: "0 0 8px" }}>Todas las páginas, secciones y el diseño. Cambie y toque <b>Aplicar código</b> para verlo en la vista previa. Para HTML libre agregue una sección de tipo «Código HTML».</p>
-        <textarea className="pw-input pw-code pw-code-alto" spellCheck={false} value={json} onChange={(e) => setJson(e.target.value)} />
-        {error && <div className="rm-frase rojo" style={{ marginTop: 8 }}>Hay un error en el código: {error}</div>}
-        <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
-          <button type="button" className="dm-btn nar" onClick={aplicar}><Code2 size={15} />Aplicar código</button>
-          <button type="button" className="dm-btn sec" onClick={() => { setJson(JSON.stringify(sitio, null, 2)); setError(""); }}><Undo2 size={15} />Deshacer cambios del código</button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Vista previa en vivo (la misma página pública dentro de un marco) ──
-function VistaPrevia({ sitio, ruta, marcar, alumnos, onIr, ancho }) {
-  const ref = useRef(null);
-  const [listo, setListo] = useState(false);
-  const enviar = useCallback(() => ref.current?.contentWindow?.postMessage({ seedsWeb: true, sitio, ruta, marcar, alumnos }, location.origin), [sitio, ruta, marcar, alumnos]);
-  useEffect(() => {
-    const f = (e) => { if (e.origin !== location.origin) return; if (e.data?.seedsWebListo) setListo(true); if (typeof e.data?.seedsWebIr === "string") onIr(e.data.seedsWebIr); };
-    window.addEventListener("message", f); return () => window.removeEventListener("message", f);
-  }, [onIr]);
-  useEffect(() => { if (listo) enviar(); }, [listo, enviar]);
-  return (
-    <div className={"pw-marco " + ancho}>
-      <div className="pw-marco-barra"><i /><i /><i /><span>{URL_PAGINA_WEB.replace(/^https:\/\//, "")}{ruta}</span></div>
-      <iframe ref={ref} src={URL_PREVIA} title="Vista previa de la página web" onLoad={() => setTimeout(enviar, 50)} />
-    </div>
-  );
-}
-
-function useSitio() {
+function useEdiciones() {
   const [fila, setFila] = useState(null); // null = cargando, false = falta activar en la BD
   const cargar = useCallback(async () => {
-    const { data, error } = await supabase.from("web_contenido").select("*").eq("clave", "sitio").maybeSingle();
+    const { data, error } = await supabase.from("web_contenido").select("*").eq("clave", "ediciones").maybeSingle();
     if (error) { setFila(false); return; }
-    setFila(data || { clave: "sitio", datos: null });
+    setFila(data || { clave: "ediciones", datos: null });
   }, []);
   useEffect(() => { cargar(); }, [cargar]);
   return { fila, cargar };
 }
 
-const PESTANAS = [
-  { id: "secciones", label: "Secciones", icon: Layers },
-  { id: "diseno", label: "Diseño", icon: Palette },
-  { id: "paginas", label: "Páginas", icon: FileText },
-  { id: "codigo", label: "Código", icon: Code2 },
-];
+// ── Panel del elemento que se tocó ──
+function PanelElemento({ info, cambios, poner, quitarDe, cerrar, showToast, avanzado }) {
+  const { el, sel } = info;
+  const actual = (tipo) => cambios.find((c) => c.sel === sel && c.tipo === tipo);
+  const esImg = el.tagName === "IMG";
+  const fondo = !esImg ? fondoDe(el) : "";
+  const hoja = el.children.length === 0;
+  const a = el.closest("a");
+  const selA = a ? selectorDe(a) : "";
+  const [texto, setTexto] = useState(() => (hoja ? el.textContent : el.innerHTML).trim());
+  useEffect(() => { setTexto((hoja ? el.textContent : el.innerHTML).trim()); }, [el, hoja]);
+  const vista = el.ownerDocument.defaultView;
+  const st = vista.getComputedStyle(el);
+  const nombre = esImg ? "Foto" : fondo && !el.textContent.trim() ? "Foto de fondo" : hoja ? "Texto" : "Bloque";
+  return (
+    <div className="pw-panel pw-elpanel">
+      <div className="pw-elpanel-cab">
+        <div><div className="nav-eyebrow">{esImg ? <ImageIcon size={14} /> : <Type size={14} />}{nombre} · &lt;{el.tagName.toLowerCase()}&gt;</div></div>
+        <button type="button" className="pw-x" onClick={cerrar} aria-label="Cerrar"><X size={18} /></button>
+      </div>
+      <div className="pw-form">
+        {esImg && <div className="pw-campo"><span className="pw-lab">Foto</span><CampoFoto valor={actual("img")?.valor || el.getAttribute("src")} carpeta="pagina" showToast={showToast} onCambio={(u) => u && poner({ sel, tipo: "img", valor: u })} /></div>}
+        {!esImg && fondo && <div className="pw-campo"><span className="pw-lab">Foto de fondo</span><CampoFoto valor={actual("fondo")?.valor || fondo} carpeta="pagina" showToast={showToast} onCambio={(u) => u && poner({ sel, tipo: "fondo", valor: u })} /></div>}
+        {!esImg && (hoja || avanzado) && el.textContent.trim() !== "" && (
+          <div className="pw-campo">
+            <label className="pw-lab" htmlFor="pw-txt">{hoja ? "Texto" : "Contenido (HTML)"}</label>
+            <textarea id="pw-txt" className={"pw-input" + (hoja ? "" : " pw-code")} rows={hoja ? 4 : 8} value={texto} onChange={(e) => { setTexto(e.target.value); poner({ sel, tipo: hoja ? "texto" : "html", valor: e.target.value }); }} />
+          </div>
+        )}
+        {!esImg && !hoja && !avanzado && el.textContent.trim() !== "" && <p className="dm-nota" style={{ margin: 0 }}>Este bloque tiene varias partes. Toque directamente el texto que quiere cambiar.</p>}
+        {a && <div className="pw-campo"><label className="pw-lab" htmlFor="pw-href">Enlace (a dónde lleva al tocarlo)</label><input id="pw-href" className="pw-input" defaultValue={actual("enlace")?.valor || a.getAttribute("href") || ""} key={selA} onChange={(e) => poner({ sel: selA, tipo: "enlace", valor: e.target.value })} /></div>}
+        {!esImg && <div className="pw-colores">
+          <label><span className="pw-lab">Color de letra</span><input type="color" value={actual("color")?.valor || aHex(st.color) || "#000000"} onChange={(e) => poner({ sel, tipo: "color", valor: e.target.value })} /></label>
+          <label><span className="pw-lab">Color de fondo</span><input type="color" value={actual("colorFondo")?.valor || aHex(st.backgroundColor) || "#ffffff"} onChange={(e) => poner({ sel, tipo: "colorFondo", valor: e.target.value })} /></label>
+        </div>}
+        <div className="pw-acciones">
+          <button type="button" className="dm-btn sec" onClick={() => { poner({ sel, tipo: "ocultar", valor: "" }); cerrar(); }}><EyeOff size={15} />Ocultar</button>
+          <button type="button" className="dm-btn sec" onClick={() => { poner({ sel, tipo: "duplicar", valor: "" }, true); showToast("Duplicado: toque la copia para cambiarla"); cerrar(); }}><Copy size={15} />Duplicar</button>
+          {cambios.some((c) => c.sel === sel || c.sel === selA) && <button type="button" className="dm-btn sec" onClick={() => { quitarDe(sel, selA); cerrar(); }}><Undo2 size={15} />Volver al original</button>}
+        </div>
+        {avanzado && <InsertarHtml onInsertar={(v) => { poner({ sel, tipo: "despues", valor: v }, true); cerrar(); }} />}
+        <SubirNivel el={el} onElegir={info.elegir} />
+      </div>
+    </div>
+  );
+}
+
+function InsertarHtml({ onInsertar }) {
+  const [v, setV] = useState("");
+  return (
+    <div className="pw-campo">
+      <label className="pw-lab" htmlFor="pw-ins">Agregar HTML debajo de este elemento</label>
+      <textarea id="pw-ins" className="pw-input pw-code" rows={5} value={v} onChange={(e) => setV(e.target.value)} placeholder={'<section style="padding:40px;text-align:center">Nuevo</section>'} />
+      <button type="button" className="dm-btn sec" disabled={!v.trim()} onClick={() => onInsertar(v)}><Code2 size={15} />Insertar</button>
+    </div>
+  );
+}
+
+// Para elegir el bloque que contiene al elemento (por ejemplo, toda la tarjeta de un aviso)
+function SubirNivel({ el, onElegir }) {
+  const padres = [];
+  let p = el.parentElement;
+  while (p && p.tagName !== "BODY" && padres.length < 4) { padres.push(p); p = p.parentElement; }
+  if (!padres.length) return null;
+  return (
+    <div className="pw-campo">
+      <span className="pw-lab">Elegir el bloque completo</span>
+      <div className="pw-niveles">{padres.map((x, i) => <button type="button" key={i} onClick={() => onElegir(x)}>{i === 0 ? "Contenedor" : `Bloque ${i + 1}`}<small>&lt;{x.tagName.toLowerCase()}{x.className && typeof x.className === "string" ? "." + x.className.trim().split(/\s+/)[0] : ""}&gt;</small></button>)}</div>
+    </div>
+  );
+}
+
+// ── Pestaña Código ──
+function Codigo({ datos, setDatos, showToast }) {
+  const [json, setJson] = useState(() => JSON.stringify(datos.paginas, null, 2));
+  const [error, setError] = useState("");
+  useEffect(() => { setJson(JSON.stringify(datos.paginas, null, 2)); setError(""); }, [datos.paginas]);
+  return (
+    <div className="pw-form">
+      <div className="pw-panel">
+        <div className="pw-lab">CSS propio (se agrega a toda la página)</div>
+        <textarea className="pw-input pw-code" rows={8} spellCheck={false} value={datos.css || ""} onChange={(e) => setDatos({ ...datos, css: e.target.value })} placeholder="h1 { letter-spacing: 1px; }" />
+      </div>
+      <div className="pw-panel">
+        <div className="pw-lab">HTML al final de la página</div>
+        <textarea className="pw-input pw-code" rows={5} spellCheck={false} value={datos.html || ""} onChange={(e) => setDatos({ ...datos, html: e.target.value })} placeholder="<!-- por ejemplo un aviso flotante o un código de seguimiento -->" />
+      </div>
+      <div className="pw-panel">
+        <div className="pw-lab">Todos los cambios (JSON por página)</div>
+        <p className="dm-nota" style={{ margin: "4px 0 8px" }}>Cada cambio: <code>sel</code> (selector CSS), <code>tipo</code> ({Object.keys(NOMBRE_TIPO).join(", ")}) y <code>valor</code>. Se aplican en orden.</p>
+        <textarea className="pw-input pw-code pw-code-alto" spellCheck={false} value={json} onChange={(e) => setJson(e.target.value)} />
+        {error && <div className="rm-frase rojo" style={{ marginTop: 8 }}>Hay un error en el código: {error}</div>}
+        <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+          <button type="button" className="dm-btn nar" onClick={() => { try { const p = JSON.parse(json); if (typeof p !== "object" || Array.isArray(p)) throw new Error("Debe ser un objeto { \"/ruta/\": [cambios] }"); setDatos({ ...datos, paginas: p }); setError(""); showToast("Código aplicado a la vista previa"); } catch (e) { setError(e.message); } }}><Code2 size={15} />Aplicar código</button>
+          <button type="button" className="dm-btn sec" onClick={() => { setJson(JSON.stringify(datos.paginas, null, 2)); setError(""); }}><Undo2 size={15} />Deshacer cambios del código</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function PaginaWeb({ showToast }) {
-  const { fila, cargar } = useSitio();
-  const original = useMemo(() => (fila && fila.datos?.paginas ? fila.datos : fila ? sitioInicial() : null), [fila]);
+  const { fila, cargar } = useEdiciones();
+  const original = fila && fila.datos ? { ...VACIO, ...fila.datos } : VACIO;
   const [borrador, setBorrador] = useState(null);
-  const [pest, setPest] = useState("secciones");
-  const [paginaId, setPaginaId] = useState("");
-  const [sel, setSel] = useState("");
+  const datos = borrador || original;
+  const cambiado = !!borrador && !igual(borrador, original);
+  const [ruta, setRuta] = useState("/");
+  const [modo, setModo] = useState("editar");
   const [ancho, setAncho] = useState("pc");
-  const [movilVer, setMovilVer] = useState(false);
+  const [pest, setPest] = useState("cambios");
+  const [sel, setSel] = useState(null);
+  const [paginas, setPaginas] = useState(Object.entries(NOMBRES).map(([r, n]) => ({ ruta: r, nombre: n })));
   const [verHist, setVerHist] = useState(false);
   const [guardando, setGuardando] = useState(false);
-  const [alumnos, setAlumnos] = useState(null);
-  useEffect(() => { supabase.rpc("web_alumnos_activos").then(({ data }) => { if (typeof data === "number") setAlumnos(data); }); }, []);
-  const sitio = borrador || original;
-  const cambiado = !!borrador && !igual(borrador, original);
+  const [movilVer, setMovilVer] = useState(true);
+  const [carga, setCarga] = useState(0);
+  const marco = useRef(null);
+  const estado = useRef({});
+  const cambios = datos.paginas[ruta] || [];
+  estado.current = { modo, datos, ruta };
+
   useEffect(() => {
     if (!cambiado) return;
     const f = (e) => { e.preventDefault(); e.returnValue = ""; };
     window.addEventListener("beforeunload", f); return () => window.removeEventListener("beforeunload", f);
   }, [cambiado]);
-  const onIr = useCallback((r) => { const p = sitio?.paginas.find((x) => (x.ruta || "") === r); if (p) { setPaginaId(p.id); setSel(""); } }, [sitio]);
+
+  const setDatos = (d) => setBorrador(d);
+  const ponerLista = (l) => setDatos({ ...datos, paginas: { ...datos.paginas, [ruta]: l } });
+  // Guarda un cambio: si ya hay uno igual (mismo elemento y tipo) lo reemplaza
+  const poner = (c, nuevo) => {
+    const doc = marco.current?.contentDocument;
+    const l = [...cambios];
+    const i = nuevo ? -1 : l.findIndex((x) => x.sel === c.sel && x.tipo === c.tipo);
+    if (i >= 0) l[i] = c; else l.push(c);
+    ponerLista(l);
+    if (doc) { if (nuevo || c.tipo === "ocultar") recargar(); else seedsAplicar(doc, [c]); }
+  };
+  const recargar = () => setCarga((n) => n + 1);
+  const quitarDe = (s1, s2) => { ponerLista(cambios.filter((x) => x.sel !== s1 && x.sel !== s2)); recargar(); };
+
+  // Conecta el editor a la página dentro del marco
+  const alCargar = () => {
+    const win = marco.current?.contentWindow; const doc = marco.current?.contentDocument;
+    if (!doc || !doc.body) return;
+    try { seedsAplicar(doc, estado.current.datos.paginas[estado.current.ruta] || []); } catch { /* selector viejo */ }
+    if (estado.current.datos.css) { const s = doc.createElement("style"); s.textContent = estado.current.datos.css; doc.head.appendChild(s); }
+    const s = doc.createElement("style");
+    s.textContent = `.seeds-hover{outline:2px dashed #D9641E!important;outline-offset:2px!important;cursor:pointer!important}.seeds-sel{outline:3px solid #D9641E!important;outline-offset:2px!important}[data-seeds-oculto]{display:block!important;opacity:.25!important;outline:2px dashed #A33A3A!important}`;
+    doc.head.appendChild(s);
+    // Páginas del menú
+    const vistas = new Map(Object.entries(NOMBRES));
+    doc.querySelectorAll("a[href]").forEach((a) => {
+      try { const u = new URL(a.getAttribute("href"), "https://" + HOST_PUBLICO + "/"); if (u.host !== HOST_PUBLICO || /\.[a-z0-9]{2,5}$/i.test(u.pathname) || u.pathname.startsWith("/wp-")) return; const r = normalizarRuta(u.pathname); const t = a.textContent.trim().replace(/\s+/g, " "); if (t && t.length < 40 && !vistas.has(r)) vistas.set(r, t); } catch { /* enlace raro */ }
+    });
+    setPaginas([...vistas].map(([r, n]) => ({ ruta: r, nombre: n })));
+    let ant = null;
+    doc.addEventListener("mouseover", (e) => { if (estado.current.modo !== "editar") return; ant?.classList.remove("seeds-hover"); ant = e.target; ant.classList?.add("seeds-hover"); }, true);
+    doc.addEventListener("click", (e) => {
+      const a = e.target.closest?.("a[href]");
+      if (estado.current.modo === "navegar") {
+        if (!a) return;
+        try { const u = new URL(a.getAttribute("href"), "https://" + HOST_PUBLICO + "/"); if (u.host === HOST_PUBLICO && !u.pathname.startsWith("/wp-")) { e.preventDefault(); if (u.pathname !== win.location.pathname.replace("/web-original", "") || !u.hash) irA(normalizarRuta(u.pathname)); else win.location.hash = u.hash; } else { e.preventDefault(); window.open(u.href, "_blank"); } } catch { /* nada */ }
+        return;
+      }
+      e.preventDefault(); e.stopPropagation();
+      elegir(e.target);
+    }, true);
+  };
+  const elegir = (el) => {
+    const doc = marco.current?.contentDocument; if (!doc) return;
+    doc.querySelectorAll(".seeds-sel").forEach((x) => x.classList.remove("seeds-sel"));
+    el.classList.remove("seeds-hover"); el.classList.add("seeds-sel");
+    setSel({ el, sel: selectorDe(el), elegir }); setPest("cambios"); setMovilVer(false);
+  };
+  const irA = (r) => { setRuta(r); setSel(null); recargar(); };
 
   if (fila === null) return <p className="dm-nota">Cargando…</p>;
   if (fila === false) return <div className="rm dm"><div className="rm-cuerpo"><div className="rm-frase ambar">Falta activar la página web editable en la base de datos (archivo supabase/pagina_web.sql).</div></div></div>;
 
-  const pagina = sitio.paginas.find((p) => p.id === paginaId) || sitio.paginas[0];
-  const setSitio = (s) => setBorrador(s);
-  const setPagina = (p) => setSitio({ ...sitio, paginas: sitio.paginas.map((x) => (x.id === p.id ? p : x)) });
   const guardar = async () => {
     setGuardando(true);
-    const { error } = await supabase.from("web_contenido").upsert({ clave: "sitio", datos: sitio });
+    const { error } = await supabase.from("web_contenido").upsert({ clave: "ediciones", datos });
     setGuardando(false);
     if (error) { showToast("No se pudo publicar: " + error.message, "error"); return; }
-    showToast("Publicado en la página web");
-    setBorrador(null); cargar();
+    showToast("Publicado en la página web"); setBorrador(null); cargar();
   };
+  const total = Object.values(datos.paginas).reduce((s, l) => s + l.length, 0);
+  const nombreDe = (r) => paginas.find((p) => p.ruta === r)?.nombre || r;
 
   return (
     <div className={"pw nav-pagina pw-constructor" + (movilVer ? " ver-previa" : "")}>
       <header className="nav-encabezado pw-enc">
         <div>
-          <div className="nav-eyebrow"><Globe size={14} />Página web · {sitio.paginas.length} páginas · {fila.updated_at ? `publicado ${fechaHora(fila.updated_at)}${fila.updated_por ? " por " + fila.updated_por : ""}` : "sin publicar todavía"}</div>
-          <h2 className="nav-titulo">Constructor de la página web</h2>
+          <div className="nav-eyebrow"><Globe size={14} />Página web · {total} {total === 1 ? "cambio" : "cambios"} · {fila.updated_at ? `publicado ${fechaHora(fila.updated_at)}${fila.updated_por ? " por " + fila.updated_por : ""}` : "sin cambios publicados"}</div>
+          <h2 className="nav-titulo">Editar la página web</h2>
+          <p className="nav-intro">Es su misma página. Toque cualquier texto, foto o enlace para cambiarlo. Nada sale en la página real hasta tocar <b>Guardar y publicar</b>.</p>
         </div>
         <div className="pw-enc-b">
           <a className="dm-btn sec" href={URL_PAGINA_WEB} target="_blank" rel="noreferrer"><ExternalLink size={15} />Ver la página</a>
           <button type="button" className="dm-btn sec" onClick={() => setVerHist((v) => !v)}><History size={15} />Versiones</button>
-          {cambiado && <button type="button" className="dm-btn sec" onClick={() => { if (confirm("¿Descartar todos los cambios sin publicar?")) setBorrador(null); }}><Undo2 size={15} />Descartar</button>}
+          {cambiado && <button type="button" className="dm-btn sec" onClick={() => { if (confirm("¿Descartar los cambios sin publicar?")) { setBorrador(null); setSel(null); recargar(); } }}><Undo2 size={15} />Descartar</button>}
           <button type="button" className="dm-btn nar" onClick={guardar} disabled={!cambiado || guardando}><Save size={15} />{guardando ? "Publicando…" : "Guardar y publicar"}</button>
         </div>
       </header>
       {cambiado && <div className="pw-aviso-barra">Tiene cambios sin publicar. La página real no cambia hasta que toque <b>Guardar y publicar</b>.</div>}
-      {verHist && <Historial clave="sitio" onCerrar={() => setVerHist(false)} onElegir={(d) => { setSitio(d); setVerHist(false); showToast("Versión cargada en la vista previa. Toque Guardar y publicar para usarla."); }} />}
+      {verHist && <Historial clave="ediciones" onCerrar={() => setVerHist(false)} onElegir={(d) => { setDatos({ ...VACIO, ...d }); setVerHist(false); setSel(null); recargar(); showToast("Versión cargada. Toque Guardar y publicar para usarla."); }} />}
 
-      <div className="pw-movil-sw" role="tablist">
-        <button type="button" className={!movilVer ? "on" : ""} onClick={() => setMovilVer(false)}><Pencil size={15} />Editar</button>
-        <button type="button" className={movilVer ? "on" : ""} onClick={() => setMovilVer(true)}><Eye size={15} />Vista previa</button>
+      <div className="pw-barra">
+        <div className="pw-campo pw-barra-pag">
+          <select className="pw-input" aria-label="Página" value={ruta} onChange={(e) => irA(e.target.value)}>{paginas.map((p) => <option key={p.ruta} value={p.ruta}>{p.nombre}{(datos.paginas[p.ruta] || []).length ? ` (${datos.paginas[p.ruta].length})` : ""}</option>)}</select>
+        </div>
+        <div className="pw-opc" role="tablist" aria-label="Modo">
+          <button type="button" className={modo === "editar" ? "on" : ""} onClick={() => setModo("editar")}><MousePointer2 size={15} />Tocar para editar</button>
+          <button type="button" className={modo === "navegar" ? "on" : ""} onClick={() => { setModo("navegar"); setSel(null); }}><Navigation size={15} />Navegar</button>
+        </div>
+        <div className="pw-opc pw-solo-pc">
+          <button type="button" className={ancho === "pc" ? "on" : ""} onClick={() => setAncho("pc")}><Monitor size={15} />Computadora</button>
+          <button type="button" className={ancho === "tel" ? "on" : ""} onClick={() => setAncho("tel")}><Smartphone size={15} />Teléfono</button>
+        </div>
       </div>
 
-      <div className="pw-cuerpo">
-        <div className="pw-lado">
-          <div className="pw-pest" role="tablist">
-            {PESTANAS.map(({ id, label, icon: I }) => <button type="button" key={id} role="tab" aria-selected={pest === id} className={pest === id ? "on" : ""} onClick={() => setPest(id)}><I size={15} />{label}</button>)}
-          </div>
-          {pest === "secciones" && <>
-            <div className="pw-campo" style={{ marginBottom: 14 }}>
-              <label className="pw-lab" htmlFor="pw-pagina">Página</label>
-              <select id="pw-pagina" className="pw-input" value={pagina.id} onChange={(e) => { setPaginaId(e.target.value); setSel(""); }}>{sitio.paginas.map((p) => <option key={p.id} value={p.id}>{p.titulo}</option>)}</select>
-            </div>
-            <Secciones key={pagina.id} pagina={pagina} setPagina={setPagina} sel={sel} setSel={setSel} showToast={showToast} />
-          </>}
-          {pest === "diseno" && <Diseno tema={sitio.tema} setTema={(t) => setSitio({ ...sitio, tema: t })} showToast={showToast} />}
-          {pest === "paginas" && <Paginas sitio={sitio} setSitio={setSitio} actual={pagina.id} setActual={(id) => { setPaginaId(id); setSel(""); setPest("secciones"); }} />}
-          {pest === "codigo" && <Codigo sitio={sitio} setSitio={setSitio} showToast={showToast} />}
-        </div>
+      <div className="pw-movil-sw" role="tablist">
+        <button type="button" className={movilVer ? "on" : ""} onClick={() => setMovilVer(true)}><MousePointer2 size={15} />Página</button>
+        <button type="button" className={!movilVer ? "on" : ""} onClick={() => setMovilVer(false)}><ListChecks size={15} />{sel ? "Editar" : `Cambios (${cambios.length})`}</button>
+      </div>
+
+      <div className="pw-cuerpo pw-cuerpo-ed">
         <div className="pw-previa">
-          <div className="pw-previa-barra">
-            <span className="nav-eyebrow"><Eye size={14} />Vista previa en vivo</span>
-            <div className="pw-opc">
-              <button type="button" className={ancho === "pc" ? "on" : ""} onClick={() => setAncho("pc")}><Monitor size={15} />Computadora</button>
-              <button type="button" className={ancho === "tel" ? "on" : ""} onClick={() => setAncho("tel")}><Smartphone size={15} />Teléfono</button>
-            </div>
+          <div className={"pw-marco " + ancho}>
+            <div className="pw-marco-barra"><i /><i /><i /><span>{HOST_PUBLICO}{ruta}</span></div>
+            <iframe key={carga + ruta} ref={marco} src={"/web-original" + ruta} title="Su página web" onLoad={alCargar} />
           </div>
-          <VistaPrevia sitio={sitio} ruta={pagina.ruta || ""} marcar={sel} alumnos={alumnos} onIr={onIr} ancho={ancho} />
+        </div>
+        <div className="pw-lado">
+          {sel ? <PanelElemento key={sel.sel} info={sel} cambios={cambios} poner={poner} quitarDe={quitarDe} cerrar={() => { sel.el.classList.remove("seeds-sel"); setSel(null); }} showToast={showToast} avanzado={pest === "codigo"} /> : <>
+            <div className="pw-pest pw-pest-2" role="tablist">
+              <button type="button" className={pest === "cambios" ? "on" : ""} onClick={() => setPest("cambios")}><ListChecks size={15} />Cambios</button>
+              <button type="button" className={pest === "codigo" ? "on" : ""} onClick={() => setPest("codigo")}><Code2 size={15} />Código</button>
+            </div>
+            {pest === "cambios" && <div className="pw-panel">
+              <div className="pw-lab" style={{ marginBottom: 8 }}>Cambios en «{nombreDe(ruta)}»</div>
+              {cambios.length === 0 ? <p className="dm-nota" style={{ margin: 0 }}>Todavía no hay cambios en esta página. Toque cualquier texto o foto de la página para cambiarlo. Con <b>Navegar</b> puede abrir otras páginas desde el menú.</p> : (
+                <ul className="pw-cambios">{cambios.map((c, i) => (
+                  <li key={i}>
+                    <span><b>{NOMBRE_TIPO[c.tipo] || c.tipo}</b>{["texto", "enlace"].includes(c.tipo) ? <em>{String(c.valor).slice(0, 70)}</em> : c.tipo === "img" || c.tipo === "fondo" ? <img src={c.valor} alt="" /> : null}</span>
+                    <button type="button" title="Quitar este cambio" aria-label="Quitar este cambio" onClick={() => { ponerLista(cambios.filter((_, j) => j !== i)); recargar(); }}><Trash2 size={16} /></button>
+                  </li>
+                ))}</ul>
+              )}
+            </div>}
+            {pest === "codigo" && <><p className="dm-nota" style={{ margin: 0 }}>Modo desarrollador: al tocar un elemento también puede editar su HTML o insertar HTML debajo.</p><Codigo datos={datos} setDatos={(d) => { setDatos(d); recargar(); }} showToast={showToast} /></>}
+          </>}
         </div>
       </div>
     </div>
