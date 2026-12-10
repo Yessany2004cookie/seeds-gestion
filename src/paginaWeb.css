@@ -257,3 +257,9 @@ html[data-fondo="oscuro"] .pw-marco-barra span { color: #AEBAC1; }
   .pw-biblio-previa iframe { transform: scale(.29); }
   .pw-biblio-previa { height: 170px; }
 }
+/* En teléfono la página queda cargada (fuera de la vista) mientras se edita en el panel,
+   así el panel puede leer sus textos y fotos */
+@media (max-width: 1100px) {
+  .pw-constructor:not(.ver-previa) .pw-previa { display: grid !important; position: absolute !important; left: -200vw; top: 0; width: calc(100vw - 32px); visibility: hidden; pointer-events: none; }
+  .pw-cuerpo-ed { position: relative; }
+}
