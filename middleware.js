@@ -12,7 +12,7 @@
 // Todo lo demás del sistema no pasa por aquí.
 // ════════════════════════════════════════════════════════════
 import { SUPABASE_URL, SUPABASE_ANON_KEY } from './src/supabaseConfig.js';
-import { APLICAR_JS, normalizarRuta } from './src/webAplicar.js';
+import { APLICAR_JS, SECCIONES_CSS, normalizarRuta } from './src/webAplicar.js';
 
 export const config = { matcher: '/:path*' };
 
@@ -37,12 +37,15 @@ function scriptAplicar(datos, ruta) {
   const lista = (datos.paginas && datos.paginas[ruta]) || [];
   const css = datos.css || '';
   const html = datos.html || '';
-  const json = JSON.stringify({ lista, css, html }).replace(/</g, '\\u003c');
-  return `<script id="seeds-ediciones">(function(){var D=${json};
+  const tema = datos.tema || null;
+  const json = JSON.stringify({ lista, css, html, tema }).replace(/</g, '\\u003c');
+  return `<style id="seeds-secciones">${SECCIONES_CSS}</style><script id="seeds-ediciones">(function(){var D=${json};
 ${APLICAR_JS}
+function mostrar(){document.documentElement.style.visibility='';}
 if(D.css){var st=document.createElement('style');st.id='seeds-css';st.textContent=D.css;document.head.appendChild(st);}
-if(D.lista.length){document.documentElement.style.visibility='hidden';setTimeout(function(){document.documentElement.style.visibility='';},2500);}
-document.addEventListener('DOMContentLoaded',function(){try{seedsAplicar(document,D.lista);if(D.html){var d=document.createElement('div');d.id='seeds-html';d.innerHTML=D.html;document.body.appendChild(d);}}catch(e){console.warn('seeds',e);}document.documentElement.style.visibility='';});
+if(D.lista.length||D.tema){document.documentElement.style.visibility='hidden';setTimeout(mostrar,2500);}
+document.addEventListener('DOMContentLoaded',function(){try{seedsAplicar(document,D.lista);if(D.html){var d=document.createElement('div');d.id='seeds-html';d.innerHTML=D.html;document.body.appendChild(d);}}catch(e){console.warn('seeds',e);}if(!D.tema)mostrar();});
+if(D.tema){window.addEventListener('load',function(){try{seedsTema(document,D.tema);}catch(e){console.warn('seeds',e);}mostrar();});}
 })();</script>`;
 }
 
