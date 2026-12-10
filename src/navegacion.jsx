@@ -85,3 +85,29 @@ export function GrupoPage({ grupo, irA }) {
   );
 }
 
+
+// Página de un módulo: el mismo panel en relieve de las categorías, con el
+// encabezado (categoría, nombre, icono en cuadro y qué se hace) arriba del
+// contenido. Así todos los módulos, viejos y nuevos, se ven de la misma familia.
+export function ModuloPagina({ item, grupo, irA, texto: textoPropio, children }) {
+  const Icon = item.icon;
+  const GIcon = grupo?.icon;
+  const texto = textoPropio ?? DESCRIPCIONES[item.id];
+  return (
+    <div className="nav-pagina modulo-pagina">
+      <header className="modulo-encabezado">
+        <div className="modulo-encabezado-texto">
+          {grupo?.label && (grupo.id && irA ? (
+            <button type="button" className="nav-eyebrow modulo-eyebrow" onClick={() => irA("grupo:" + grupo.id)} title={"Ver todo lo de " + grupo.label}>
+              {GIcon && <GIcon size={14} />}{grupo.label}
+            </button>
+          ) : <div className="nav-eyebrow">{GIcon && <GIcon size={14} />}{grupo.label}</div>)}
+          <h2 className="nav-titulo modulo-titulo">{item.label}</h2>
+          {texto && <p className="nav-intro modulo-intro">{texto}</p>}
+        </div>
+        {Icon && <span className="nav-icono modulo-icono" aria-hidden="true"><Icon size={20} /></span>}
+      </header>
+      <div className="modulo-cuerpo">{children}</div>
+    </div>
+  );
+}

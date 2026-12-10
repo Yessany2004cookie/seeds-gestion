@@ -10,7 +10,7 @@ import { FinResumenExcel, FinMaestrosExcel, FinGastosExcel, IngresosExcel, Desca
 import { useVista, SelectorVista, EstilosVistas } from "./vistas";
 import { ContabilidadPage } from "./contabilidad";
 import { ResumenMesInicio } from "./resumenMesInicio";
-import { GrupoPage } from "./navegacion";
+import { GrupoPage, ModuloPagina } from "./navegacion";
 import { InicioSoft } from "./inicioSoft";
 import { LINK_FUENTES, CSS_CIFRAS, fuentesExcel, EXCEL_TEXTO, cargarFuentesInforme } from "./tipografia";
 import { useContadorUso, UsoSistemaPanel, ContadorVisible } from "./usoSistema";
@@ -31,7 +31,7 @@ import {
   Plus, Trash2, Edit, Search, Calendar, X, Eye,
   Send, Home, UserPlus, GraduationCap, Phone, Mail, DollarSign,
   Check, AlertCircle, Menu, RefreshCw, Download, Upload, Award, MessageCircle, Sparkles, ClipboardList,
-  ChevronLeft as AtrasIcon, TrendingUp, Heart, Briefcase,
+  ChevronLeft as AtrasIcon, TrendingUp, Heart, Briefcase, CheckCircle, BarChart3, Receipt,
 } from "lucide-react";
 
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
@@ -1006,7 +1006,7 @@ export default function App() {
             <div style={{fontSize:12,color:"#64748B"}} className="hide-mobile">{session.user.email}</div>
           </div>
         </header>
-        <div style={{flex:1,overflow:"auto",padding:20}}>{pageMap[pageVisible]}</div>
+        <div style={{flex:1,overflow:"auto",padding:20}}>{(()=>{const n=pageVisible!=="dashboard"&&!grupoPagina&&NAV.find(x=>x.id===pageVisible);if(!n)return pageMap[pageVisible];const g=GRUPOS_TODOS.find(x=>x.id===n.grupoId);return <ModuloPagina key={pageVisible} item={n} grupo={g} irA={setPage}>{pageMap[pageVisible]}</ModuloPagina>;})()}</div>
       </main>
       {modulos.activo("asistente")&&<AsistenteIA data={dataSuc} session={session} nombreSucursal={data.sucursales.find(s=>s.id===sucursalActiva)?.nombre||""}/>}
       <Recorrido estado={recorrido} pasos={PASOS_ADMIN.filter(p=>modulos.activo(p.modulo))} abrirMenu={setSidebarOpen} irA={setPage}/>
@@ -1870,7 +1870,6 @@ function FacturasPage({data,loadData,showToast}){
   const cobros=data.facturas.filter(f=>(f.tipo_factura||"cobro")==="cobro").filter(pasaFiltro);
   const comps=data.facturas.filter(f=>f.tipo_factura==="comprobante").filter(pasaFiltro);
   const pendCobros=data.facturas.filter(f=>(f.tipo_factura||"cobro")==="cobro"&&(f.estado==="pendiente"||f.estado==="parcial"));
-  const tBtn=(a)=>({padding:"10px 20px",border:"none",cursor:"pointer",fontSize:13,fontWeight:600,fontFamily:"inherit",borderBottom:a?"3px solid #F97316":"3px solid transparent",background:"transparent",color:a?"#F97316":"#64748B"});
   // Barra de filtros reutilizable
   const barraFiltros=(
     <div style={{display:"flex",gap:8,alignItems:"center",flexWrap:"wrap",marginBottom:12}}>
@@ -1894,17 +1893,17 @@ function FacturasPage({data,loadData,showToast}){
   const nombreSecFiltro = fSec ? (data.secciones.find(s=>s.id===fSec)?.nombre||"") : "Todas las secciones";
   const panelTotales=(
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(160px,1fr))",gap:12,marginBottom:16}}>
-      <div style={{...card,margin:0,borderLeft:"3px solid #2563EB"}}>
+      <div style={{...card,margin:0}}>
         <div style={{fontSize:11,color:"#64748B"}}>Total a recaudar</div>
         <div style={{fontSize:22,fontWeight:800,color:"#2563EB"}}>L {totalRecaudar.toLocaleString()}</div>
         <div style={{fontSize:10,color:"#94A3B8"}}>{nombreSecFiltro}{fMes?` · ${fMes}`:""}</div>
       </div>
-      <div style={{...card,margin:0,borderLeft:"3px solid #059669"}}>
+      <div style={{...card,margin:0}}>
         <div style={{fontSize:11,color:"#64748B"}}>Ya recaudado</div>
         <div style={{fontSize:22,fontWeight:800,color:"#059669"}}>L {yaRecaudado.toLocaleString()}</div>
         <div style={{fontSize:10,color:"#94A3B8"}}>{cobrosValidos.filter(f=>f.estado==="pagada").length} pagadas</div>
       </div>
-      <div style={{...card,margin:0,borderLeft:"3px solid #DC2626"}}>
+      <div style={{...card,margin:0}}>
         <div style={{fontSize:11,color:"#64748B"}}>Pendiente por cobrar</div>
         <div style={{fontSize:22,fontWeight:800,color:"#DC2626"}}>L {pendienteRecaudar.toLocaleString()}</div>
         <div style={{fontSize:10,color:"#94A3B8"}}>{cobrosValidos.filter(f=>f.estado==="pendiente"||f.estado==="parcial").length} pendientes</div>
@@ -1913,9 +1912,9 @@ function FacturasPage({data,loadData,showToast}){
   );
 
   return(<div>
-    <div style={{display:"flex",borderBottom:"1px solid #E2E8F0",marginBottom:16}}>
-      <button onClick={()=>setTab("cobros")} style={tBtn(tab==="cobros")}>📄 Cobros ({pendCobros.length} pend.)</button>
-      <button onClick={()=>setTab("comprobantes")} style={tBtn(tab==="comprobantes")}>✅ Comprobantes ({comps.length})</button>
+    <div className="pestanas" role="tablist">
+      <button onClick={()=>setTab("cobros")} className={"pestana"+((tab==="cobros")?" on":"")}><FileText size={15}/>Cobros ({pendCobros.length} pend.)</button>
+      <button onClick={()=>setTab("comprobantes")} className={"pestana"+((tab==="comprobantes")?" on":"")}><CheckCircle size={15}/>Comprobantes ({comps.length})</button>
     </div>
 
     {tab==="cobros"&&(<div>
@@ -2471,7 +2470,7 @@ function HistorialPage({data,loadData,showToast}){
         </select>
       </div>
     </div>
-    {alumno&&<div style={{...card,borderLeft:"4px solid #F97316"}}>
+    {alumno&&<div style={{...card}}>
       <div style={{display:"flex",justifyContent:"space-between",flexWrap:"wrap",gap:12}}>
         <div>
           <h3 style={{fontSize:16,fontWeight:700,color:"#1E293B",margin:"0 0 4px"}}>{alumno.nombre}</h3>
@@ -2847,13 +2846,12 @@ function FinanzasPage({data,loadData,showToast,sucursalActiva}){
   // Después de guardar un cierre, se genera su PDF con los datos ya actualizados
   useEffect(()=>{if(pdfCierreMes){const m=pdfCierreMes;setPdfCierreMes(null);pdfCierre(m);}},[data,pdfCierreMes]);
 
-  const tBtn=(a)=>({padding:"10px 18px",border:"none",cursor:"pointer",fontSize:13,fontWeight:600,fontFamily:"inherit",borderBottom:a?"3px solid #F97316":"3px solid transparent",background:"transparent",color:a?"#F97316":"#64748B"});
 
   return(<div>
-    <div style={{display:"flex",borderBottom:"1px solid #E2E8F0",marginBottom:16,flexWrap:"wrap"}}>
-      <button onClick={()=>setTab("resumen")} style={tBtn(tab==="resumen")}>📊 Resumen</button>
-      <button onClick={()=>setTab("maestros")} style={tBtn(tab==="maestros")}>👩‍🏫 Pagos a maestros</button>
-      <button onClick={()=>setTab("gastos")} style={tBtn(tab==="gastos")}>📋 Todos los gastos</button>
+    <div className="pestanas" role="tablist">
+      <button onClick={()=>setTab("resumen")} className={"pestana"+((tab==="resumen")?" on":"")}><BarChart3 size={15}/>Resumen</button>
+      <button onClick={()=>setTab("maestros")} className={"pestana"+((tab==="maestros")?" on":"")}><GraduationCap size={15}/>Pagos a maestros</button>
+      <button onClick={()=>setTab("gastos")} className={"pestana"+((tab==="gastos")?" on":"")}><ClipboardList size={15}/>Todos los gastos</button>
       <span style={{flex:1}}/><div style={{alignSelf:"center",padding:"4px 0",display:"flex",gap:8,flexWrap:"wrap",alignItems:"center"}}>
         <DescargasFinanzas showToast={showToast} titulo={tab==="resumen"?"Gastos, deudas y caja":tab==="maestros"?"Pagos a maestros":"Gastos"} hojas={()=>tab==="resumen"?hojasResumen({cajaHoy,rentasPend,cxp:excelFin.cxpP,quedaHoy:excelFin.quedaHoy,deuda:excelFin.deuda,meses:excelFin.meses}):tab==="maestros"?hojasMaestros({maestros:data.maestros,gastos:data.gastos,meses:MESES.slice(0,mesHoy+1)}):hojasGastos({gastos:data.gastos,nombreMaestro:(id)=>data.maestros.find(m=>m.id===id)?.nombre||""})}/>
         <SelectorVista vista={vista} setVista={setVista}/></div>
@@ -2874,7 +2872,7 @@ function FinanzasPage({data,loadData,showToast,sucursalActiva}){
       const totCxp=cxpP.reduce((s,c)=>s+(Number(c.monto)||0),0);
       const quedaHoy=cajaHoy-totRentasPend-totCxp;
       return(<div>
-        <div style={{...card,borderLeft:`4px solid ${quedaHoy>=0?"#059669":"#DC2626"}`,marginBottom:14}}>
+        <div style={{...card,marginBottom:14}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",gap:8,flexWrap:"wrap",marginBottom:8}}>
             <div style={{fontSize:15,fontWeight:800,color:"#1E293B"}}>💵 Lo que realmente queda hoy</div>
             <button onClick={()=>setCierre({mes:MESES[new Date().getDate()<=10?Math.max(0,mesHoy-1):mesHoy],real:"",tipoSalida:"otro"})} style={btn("#1E293B")}><Check size={15}/>Cerrar mes</button>
@@ -2902,7 +2900,7 @@ function FinanzasPage({data,loadData,showToast,sucursalActiva}){
           const pagado=pagos.reduce((s,g)=>s+(Number(g.monto)||0),0)+enGastos;const falta=Math.round((totDeuda-pagado)*100)/100;
           const porMes={};pagos.forEach(g=>{const m=mesDeFecha(g.fecha)||"—";porMes[m]=(porMes[m]||0)+(Number(g.monto)||0);});
           const pct=totDeuda>0?Math.min(100,Math.round(pagado/totDeuda*100)):0;
-          return(<div style={{...card,borderLeft:"4px solid #B45309",marginBottom:14}}>
+          return(<div style={{...card,marginBottom:14}}>
             <div style={{fontSize:15,fontWeight:800,color:"#1E293B",marginBottom:2}}>📕 Deuda que venía de antes</div>
             <div style={{fontSize:12,color:"#64748B",marginBottom:10}}>Aparte de la planilla y los gastos de cada mes. Se va pagando con los gastos tipo "Pago de deuda".</div>
             <div style={{fontSize:13,maxWidth:520,display:"grid",gap:3}}>
@@ -2926,7 +2924,7 @@ function FinanzasPage({data,loadData,showToast,sucursalActiva}){
           const pend=[...pendHasta(mes).map(x=>({t:`Renta de ${x.mes}`,monto:x.monto})),...cxpPendientes(data).filter(c=>MESES.indexOf(c.mes_correspondiente)<=im).map(c=>({t:`${c.descripcion}${c.mes_correspondiente!==mes?` (${c.mes_correspondiente})`:""}`,monto:Number(c.monto)||0}))];
           const totPend=pend.reduce((s,x)=>s+x.monto,0);const queda=c.saldo;const libre=c.saldo-totPend;
           const inicio=c.saldo-c.neto;
-          return(<div key={mes} style={{...card,borderLeft:`4px solid ${totPend>0?"#EA580C":"#059669"}`}}>
+          return(<div key={mes} style={{...card}}>
             <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:8}}>
               <div style={{fontSize:14,fontWeight:700,color:"#1E293B"}}>{mes}</div>
               {(c.entradas>0||c.salidas>0)&&<button onClick={()=>pdfCierre(mes)} disabled={generandoPdf} title="PDF del cierre para compartir" style={{...btnO,fontSize:11,padding:"3px 9px"}}><FileText size={12}/>PDF</button>}
@@ -3044,7 +3042,7 @@ function FinanzasPage({data,loadData,showToast,sucursalActiva}){
       {data.maestros.map(m=>{
         const pagos=data.gastos.filter(g=>g.tipo==="salario"&&g.maestro_id===m.id);
         const mesesPag=pagos.map(p=>p.mes_correspondiente);
-        return(<div key={m.id} style={{...card,borderLeft:"4px solid #2563EB"}}>
+        return(<div key={m.id} style={{...card}}>
           <div style={{display:"flex",justifyContent:"space-between",alignItems:"start",marginBottom:10,flexWrap:"wrap",gap:8}}>
             <div><h4 style={{fontSize:14,fontWeight:700,color:"#1E293B",margin:0}}>{m.nombre}</h4><div style={{fontSize:12,color:"#64748B"}}>{m.telefono||""} · Salario: <strong style={{color:"#059669"}}>L {Number(m.salario||0).toLocaleString()}</strong></div></div>
             <button onClick={()=>{setForm({tipo:"salario",maestro_id:m.id,descripcion:`Salario ${m.nombre}`,monto:String(m.salario||""),fecha:new Date().toISOString().split("T")[0],mes_correspondiente:mesActual,mes_deduccion:mesActual,ach:false});setModal("gasto");}} style={btn("#059669")}><DollarSign size={13}/>Pagar</button>
@@ -3498,7 +3496,6 @@ function MaterialesPage({data,loadData,showToast,sucursalActiva}){
   const totVenta=pagados.reduce((s,v)=>s+Number(v.precio_venta),0);
   const totGanancia=pagados.reduce((s,v)=>s+Number(v.ganancia),0);
   const totPend=cobros.reduce((s,v)=>s+Number(v.precio_venta),0);
-  const tBtn=(a)=>({padding:"10px 20px",border:"none",cursor:"pointer",fontSize:13,fontWeight:600,fontFamily:"inherit",borderBottom:a?"3px solid #D97706":"3px solid transparent",background:"transparent",color:a?"#D97706":"#64748B"});
 
   return(<div>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12,flexWrap:"wrap",gap:8}}>
@@ -3513,14 +3510,14 @@ function MaterialesPage({data,loadData,showToast,sucursalActiva}){
     </div>
 
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginBottom:16}}>
-      <div style={{...card,borderLeft:"3px solid #DC2626",margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Pendiente de cobro</div><div style={{fontSize:20,fontWeight:800,color:"#DC2626"}}>L {totPend.toLocaleString()}</div></div>
-      <div style={{...card,borderLeft:"3px solid #D97706",margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Total cobrado</div><div style={{fontSize:20,fontWeight:800,color:"#D97706"}}>L {totVenta.toLocaleString()}</div></div>
-      <div style={{...card,borderLeft:"3px solid #059669",margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Ganancia cobrada</div><div style={{fontSize:20,fontWeight:800,color:"#059669"}}>L {totGanancia.toLocaleString()}</div></div>
+      <div style={{...card,margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Pendiente de cobro</div><div style={{fontSize:20,fontWeight:800,color:"#DC2626"}}>L {totPend.toLocaleString()}</div></div>
+      <div style={{...card,margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Total cobrado</div><div style={{fontSize:20,fontWeight:800,color:"#D97706"}}>L {totVenta.toLocaleString()}</div></div>
+      <div style={{...card,margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Ganancia cobrada</div><div style={{fontSize:20,fontWeight:800,color:"#059669"}}>L {totGanancia.toLocaleString()}</div></div>
     </div>
 
-    <div style={{display:"flex",borderBottom:"1px solid #E2E8F0",marginBottom:16}}>
-      <button onClick={()=>setTab("cobros")} style={tBtn(tab==="cobros")}>📄 Cobros pendientes ({cobros.length})</button>
-      <button onClick={()=>setTab("pagados")} style={tBtn(tab==="pagados")}>✅ Pagados ({pagados.length})</button>
+    <div className="pestanas" role="tablist">
+      <button onClick={()=>setTab("cobros")} className={"pestana"+((tab==="cobros")?" on":"")}><FileText size={15}/>Cobros pendientes ({cobros.length})</button>
+      <button onClick={()=>setTab("pagados")} className={"pestana"+((tab==="pagados")?" on":"")}><CheckCircle size={15}/>Pagados ({pagados.length})</button>
     </div>
 
     {/* COBROS PENDIENTES */}
@@ -3919,7 +3916,6 @@ function GraduacionPage({data,loadData,showToast,sucursalActiva}){
       </body></html>`;
     abrirPdf(html,"Reporte de gastos del evento de graduación");
   };
-  const tBtn=(a)=>({padding:"10px 20px",border:"none",cursor:"pointer",fontSize:13,fontWeight:600,fontFamily:"inherit",borderBottom:a?"3px solid #7C3AED":"3px solid transparent",background:"transparent",color:a?"#7C3AED":"#64748B"});
 
   // Informe completo de graduación (todas las secciones): resumen, secciones, alumnos, gastos y explicación
   const informeGraduacionPDF=()=>{
@@ -4054,16 +4050,16 @@ function GraduacionPage({data,loadData,showToast,sucursalActiva}){
     </div>
 
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:12,marginBottom:16}}>
-      <div style={{...card,borderLeft:"3px solid #DC2626",margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Pendiente de cobro</div><div style={{fontSize:20,fontWeight:800,color:"#DC2626"}}>L {totPend.toLocaleString()}</div></div>
-      <div style={{...card,borderLeft:"3px solid #7C3AED",margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Total cobrado</div><div style={{fontSize:20,fontWeight:800,color:"#7C3AED"}}>L {fmtL(totVenta)}</div></div>
-      <div style={{...card,borderLeft:"3px solid #059669",margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Ganancia cobrada</div><div style={{fontSize:20,fontWeight:800,color:ganNeta>=0?"#059669":"#DC2626"}}>L {fmtL(ganNeta)}</div><div style={{fontSize:10,color:"#94A3B8"}}>cobrado − gastos del evento</div></div>
-      <div style={{...card,borderLeft:"3px solid #EA580C",margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Gastos del evento</div><div style={{fontSize:20,fontWeight:800,color:"#EA580C"}}>L {fmtL(gastadoFiltro)}</div><div style={{fontSize:10,color:"#94A3B8"}}>{gastosFiltro.length} {gastosFiltro.length===1?"gasto registrado":"gastos registrados"}</div></div>
+      <div style={{...card,margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Pendiente de cobro</div><div style={{fontSize:20,fontWeight:800,color:"#DC2626"}}>L {totPend.toLocaleString()}</div></div>
+      <div style={{...card,margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Total cobrado</div><div style={{fontSize:20,fontWeight:800,color:"#7C3AED"}}>L {fmtL(totVenta)}</div></div>
+      <div style={{...card,margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Ganancia cobrada</div><div style={{fontSize:20,fontWeight:800,color:ganNeta>=0?"#059669":"#DC2626"}}>L {fmtL(ganNeta)}</div><div style={{fontSize:10,color:"#94A3B8"}}>cobrado − gastos del evento</div></div>
+      <div style={{...card,margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Gastos del evento</div><div style={{fontSize:20,fontWeight:800,color:"#EA580C"}}>L {fmtL(gastadoFiltro)}</div><div style={{fontSize:10,color:"#94A3B8"}}>{gastosFiltro.length} {gastosFiltro.length===1?"gasto registrado":"gastos registrados"}</div></div>
     </div>
 
-    <div style={{display:"flex",borderBottom:"1px solid #E2E8F0",marginBottom:16,flexWrap:"wrap"}}>
-      <button onClick={()=>setTab("cobros")} style={tBtn(tab==="cobros")}>📄 Cobros pendientes ({cobros.length})</button>
-      <button onClick={()=>setTab("pagados")} style={tBtn(tab==="pagados")}>✅ Pagados ({pagados.length})</button>
-      <button onClick={()=>setTab("gastos")} style={tBtn(tab==="gastos")}>💸 Gastos del evento ({gastosEvento.length})</button>
+    <div className="pestanas" role="tablist">
+      <button onClick={()=>setTab("cobros")} className={"pestana"+((tab==="cobros")?" on":"")}><FileText size={15}/>Cobros pendientes ({cobros.length})</button>
+      <button onClick={()=>setTab("pagados")} className={"pestana"+((tab==="pagados")?" on":"")}><CheckCircle size={15}/>Pagados ({pagados.length})</button>
+      <button onClick={()=>setTab("gastos")} className={"pestana"+((tab==="gastos")?" on":"")}><Receipt size={15}/>Gastos del evento ({gastosEvento.length})</button>
     </div>
 
     {tab==="cobros"&&<div style={card}>
@@ -4106,9 +4102,9 @@ function GraduacionPage({data,loadData,showToast,sucursalActiva}){
 
     {tab==="gastos"&&<div>
       <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(170px,1fr))",gap:12,marginBottom:14}}>
-        <div style={{...card,borderLeft:"3px solid #7C3AED",margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Saldo disponible</div><div style={{fontSize:20,fontWeight:800,color:"#7C3AED"}}>L {fmtL(dispEvento)}</div><div style={{fontSize:10,color:"#94A3B8"}}>total cobrado de graduación</div></div>
-        <div style={{...card,borderLeft:"3px solid #DC2626",margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Saldo gastado</div><div style={{fontSize:20,fontWeight:800,color:"#DC2626"}}>L {fmtL(gastadoEvento)}</div><div style={{fontSize:10,color:"#94A3B8"}}>{gastosEvento.length} {gastosEvento.length===1?"gasto":"gastos"}</div></div>
-        <div style={{...card,borderLeft:`3px solid ${restanteEvento>=0?"#059669":"#DC2626"}`,margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Saldo restante</div><div style={{fontSize:20,fontWeight:800,color:restanteEvento>=0?"#059669":"#DC2626"}}>L {fmtL(restanteEvento)}</div><div style={{fontSize:10,color:restanteEvento>=0?"#94A3B8":"#DC2626"}}>{restanteEvento>=0?"ganancia real del evento":"faltante (se cubrió con otra caja)"}</div></div>
+        <div style={{...card,margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Saldo disponible</div><div style={{fontSize:20,fontWeight:800,color:"#7C3AED"}}>L {fmtL(dispEvento)}</div><div style={{fontSize:10,color:"#94A3B8"}}>total cobrado de graduación</div></div>
+        <div style={{...card,margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Saldo gastado</div><div style={{fontSize:20,fontWeight:800,color:"#DC2626"}}>L {fmtL(gastadoEvento)}</div><div style={{fontSize:10,color:"#94A3B8"}}>{gastosEvento.length} {gastosEvento.length===1?"gasto":"gastos"}</div></div>
+        <div style={{...card,margin:0}}><div style={{fontSize:12,color:"#64748B"}}>Saldo restante</div><div style={{fontSize:20,fontWeight:800,color:restanteEvento>=0?"#059669":"#DC2626"}}>L {fmtL(restanteEvento)}</div><div style={{fontSize:10,color:restanteEvento>=0?"#94A3B8":"#DC2626"}}>{restanteEvento>=0?"ganancia real del evento":"faltante (se cubrió con otra caja)"}</div></div>
       </div>
       <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12,flexWrap:"wrap",gap:8}}>
         <div style={{fontSize:11.5,color:"#64748B",maxWidth:460}}>Fondo global del evento (todas las secciones). Estos gastos se restan como costo de graduación en tus reportes, en el mes de su fecha.</div>
@@ -4925,7 +4921,7 @@ function ReportesPage({data,showToast}){
     finally{setGenerandoXls(false);}
   };
 
-  const tarjeta=(t,v,c,sub)=>(<div style={{...card,borderLeft:`3px solid ${c}`,margin:0}}><div style={{fontSize:11,color:"#555555",textTransform:"uppercase",letterSpacing:.4}}>{t}</div><div style={{fontSize:21,fontWeight:800,color:c}}>{v}</div>{sub&&<div style={{fontSize:11,color:"#888888"}}>{sub}</div>}</div>);
+  const tarjeta=(t,v,c,sub)=>(<div style={{...card,margin:0}}><div style={{fontSize:11,color:"#555555",textTransform:"uppercase",letterSpacing:.4}}>{t}</div><div style={{fontSize:21,fontWeight:800,color:c}}>{v}</div>{sub&&<div style={{fontSize:11,color:"#888888"}}>{sub}</div>}</div>);
 
   return(<div>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16,flexWrap:"wrap",gap:8}}>
@@ -4965,7 +4961,7 @@ function ReportesPage({data,showToast}){
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fit,minmax(180px,1fr))",gap:14,marginBottom:16}}>
       {tarjeta("Total ingresos",M(ingresoTotal),"#000000")}
       {tarjeta("Total egresos",M(totalEgresos),"#000000",`costo de ventas ${M(costoMateriales+costoGraduacion)} + gastos ${M(totGastos)}`)}
-      {totPorPagar>0&&<div style={{...card,margin:0,borderLeft:"3px solid #000000",background:"#FFFFFF"}}><div style={{fontSize:11,color:"#000000",textTransform:"uppercase",letterSpacing:.4,fontWeight:700}}>⚠ Gastos pendientes</div><div style={{fontSize:21,fontWeight:800,color:"#000000"}}>{M(totPorPagar)}</div><div style={{fontSize:11,color:"#000000"}}>{porPagar.map(x=>x.label).join(", ")}</div></div>}
+      {totPorPagar>0&&<div style={{...card,margin:0}}><div style={{fontSize:11,color:"#000000",textTransform:"uppercase",letterSpacing:.4,fontWeight:700}}>⚠ Gastos pendientes</div><div style={{fontSize:21,fontWeight:800,color:"#000000"}}>{M(totPorPagar)}</div><div style={{fontSize:11,color:"#000000"}}>{porPagar.map(x=>x.label).join(", ")}</div></div>}
       {tarjeta(resultado>=0?"Utilidad neta":"Pérdida neta",resultado>=0?M(resultado):`(${M(Math.abs(resultado))})`,resultado>=0?"#15803D":"#B91C1C")}
       {tarjeta("Margen neto",margen,"#000000","de cada L 100 que entran")}
     </div>
@@ -5096,7 +5092,7 @@ function IngresosPage({data,loadData,showToast,sucursalActiva}){
         {MESES.map(m=><option key={m} value={m}>{m}</option>)}
       </select>
       {fMes&&<button onClick={()=>setFMes("")} style={{...btnO,padding:"6px 12px",fontSize:12}}><X size={13}/>Limpiar</button>}
-      <div style={{...card,margin:0,borderLeft:"3px solid #059669",padding:"8px 14px"}}>
+      <div style={{...card,margin:0,padding:"8px 14px"}}>
         <span style={{fontSize:11,color:"#64748B"}}>Total{fMes?` ${fMes}`:""}: </span>
         <span style={{fontSize:18,fontWeight:800,color:"#059669"}}>L {total.toLocaleString()}</span>
       </div>

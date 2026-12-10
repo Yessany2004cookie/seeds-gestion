@@ -20,7 +20,8 @@ import { SelectorFondo } from "./fondo";
 import { MembreteEncuesta, PreguntaEncuesta, EncuestasDesercion, useEncuestas, reporteMatricula, linkWhatsApp } from "./desercion";
 import { DocenteApp } from "./docentes";
 import { qrPendiente } from "./marcasDocentes";
-import { LogOut, RefreshCw, GraduationCap, UserMinus, UserPlus, Smile, Plus, Bell, Menu as MenuIcon, ChevronLeft as AtrasIcon, Newspaper } from "lucide-react";
+import { LogOut, RefreshCw, GraduationCap, UserMinus, UserPlus, Smile, Plus, Bell, Menu as MenuIcon, ChevronLeft as AtrasIcon, Newspaper, Heart } from "lucide-react";
+import { ModuloPagina } from "./navegacion";
 import { Novedades } from "./marketingNovedades";
 import { Avisos, Bienvenida, useMarketingDatos, nuevosSinBienvenida, DIAS_ENCUESTA_GENERAL } from "./marketingAvisos";
 import "./resumenMes.css";
@@ -101,10 +102,10 @@ export function useMarketingEstado(data) {
 }
 
 export const PAGINAS_MARKETING = [
-  { id: "avisos", label: "Avisos", icon: Bell },
-  { id: "bienvenida", label: "Bienvenida", icon: UserPlus },
-  { id: "satisfaccion", label: "Satisfacción de la escuela", icon: Smile },
-  { id: "bajas", label: "Alumnos dados de baja", icon: UserMinus },
+  { id: "avisos", label: "Avisos", icon: Bell, texto: "Lo que falta por hacer hoy: bienvenidas, encuestas de salida y encuestas de satisfacción." },
+  { id: "bienvenida", label: "Bienvenida", icon: UserPlus, texto: "Mande la bienvenida por WhatsApp a las familias de los alumnos nuevos." },
+  { id: "satisfaccion", label: "Satisfacción de la escuela", icon: Smile, texto: "Encuestas de satisfacción a toda la escuela y sus resultados." },
+  { id: "bajas", label: "Alumnos dados de baja", icon: UserMinus, texto: "Encuesta a las familias de los alumnos que se retiraron y por qué se fueron." },
 ];
 
 // Panel de Marketing. Administración lo ve con pestañas arriba; la cuenta de
@@ -469,7 +470,7 @@ export function MarketingApp({ session, perfil }) {
             <div style={{ fontSize: 12, color: "#64748B" }} className="hide-mobile">{session.user.email}</div>
           </div>
         </header>
-        <div style={{ flex: 1, overflow: "auto", padding: 20 }}>{datos ? <MarketingPanel data={datos} showToast={avisar} estado={estado} tab={actual.id} onTab={ir} /> : <p className="dm-nota">Cargando…</p>}</div>
+        <div style={{ flex: 1, overflow: "auto", padding: 20 }}><ModuloPagina key={actual.id} item={actual} grupo={{ label: "Marketing relacional", icon: Heart }} texto={actual.texto}>{datos ? <MarketingPanel data={datos} showToast={avisar} estado={estado} tab={actual.id} onTab={ir} /> : <p className="dm-nota">Cargando…</p>}</ModuloPagina></div>
       </main>
       {toast && <div className="vidrio-ahumado aviso-flotante" role="status">
         <span className="aviso-icono" style={{ background: toast.type === "success" ? "#10B981" : "#EF4444" }}>{toast.type === "success" ? "✓" : "!"}</span>

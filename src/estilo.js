@@ -24,13 +24,16 @@ const SOBRIOS = {
 export const tono = (c) => (typeof c === "string" && SOBRIOS[c.toUpperCase()]) || c;
 
 // Superficie sólida (antes era vidrio; se deja el nombre para no romper nada)
+// Desde dic-2026 todo el sistema usa el relieve suave (Soft UI) de Inicio y de
+// las tarjetas de navegación: la tarjeta tiene el color del panel y se separa con
+// dos sombras. Las variables --sf-* (inicioSoft.css) cambian solas en modo oscuro.
 export const vidrio = {
-  background: "#FFFFFF",
-  border: `1px solid ${BORDE}`,
-  boxShadow: "0 1px 2px rgba(16,24,40,.05)",
+  background: "var(--sf-fondo)",
+  border: "none",
+  boxShadow: "var(--sf-relieve)",
 };
 
-export const card = { ...vidrio, borderRadius: 6, padding: 20, marginBottom: 16 };
+export const card = { ...vidrio, borderRadius: 14, padding: 20, marginBottom: 18 };
 
 export const input = {
   width: "100%", padding: "9px 12px", border: `1px solid #CDD3DC`, borderRadius: 4,

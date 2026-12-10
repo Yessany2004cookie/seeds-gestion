@@ -1,0 +1,91 @@
+/* ════════════════════════════════════════════════════════════
+   ESTÁNDAR ÚNICO DEL SISTEMA (dic-2026)
+   El mismo lenguaje de las tarjetas de navegación de las categorías
+   (navegacion.css + inicioSoft.css) para TODOS los módulos, viejos y nuevos:
+   - Cada módulo vive en un panel en relieve (.modulo-pagina) con su encabezado:
+     categoría en naranja, nombre en Manrope, icono en cuadro hundido.
+   - Tarjetas: color del panel, sin borde, esquinas de 14px, sombra doble
+     (var(--sf-relieve)). Nada de rayas de color a la izquierda.
+   - Pestañas: botones en relieve; la elegida queda hundida y en naranja.
+   - Avisos y cajas de tabla: hundidos (var(--sf-hundido)).
+   Las variables --sf-* cambian solas en modo oscuro gris.
+   Pantallas nuevas: usen card de estilo.js, .sp-tarjeta, .pestanas/.pestana.
+   ════════════════════════════════════════════════════════════ */
+
+/* ── Página de módulo ── */
+.modulo-pagina { max-width: none; }
+.modulo-encabezado { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 0 2px; margin-bottom: 22px; }
+.modulo-encabezado-texto { min-width: 0; }
+.modulo-eyebrow { background: none; border: none; padding: 0; cursor: pointer; font-family: inherit; }
+.modulo-eyebrow:hover { text-decoration: underline; text-underline-offset: 3px; }
+.modulo-titulo { font-size: 26px; margin: 6px 0 4px; }
+.modulo-intro { font-size: 14px; }
+.modulo-icono { flex-shrink: 0; width: 46px; height: 46px; color: var(--sf-ing); }
+.modulo-cuerpo { min-width: 0; }
+/* El fondo propio de cada pantalla ya no hace falta: todo va sobre el panel */
+.modulo-cuerpo > .soft { box-shadow: none; padding: 0; background: transparent; border-radius: 0; }
+
+/* ── Pestañas (una sola forma en todo el sistema) ── */
+.pestanas, .mk-tabs, .rh-tabs, .af-tabs {
+  display: flex !important; flex-wrap: wrap; gap: 10px; margin-bottom: 20px;
+  border: none !important; background: transparent !important; overflow: visible !important; border-radius: 0 !important; padding: 2px;
+}
+.af-tabs { margin-bottom: 0; }
+.pestana, .mk-tabs button, .rh-tab, .af-tab {
+  display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 16px;
+  border: none !important; border-radius: 10px !important; cursor: pointer;
+  background: var(--sf-fondo) !important; color: var(--sf-texto) !important;
+  font: 600 13px var(--letra-texto, inherit); white-space: nowrap;
+  box-shadow: 4px 4px 9px var(--sf-sombra), -4px -4px 9px var(--sf-luz) !important;
+  transition: box-shadow .18s ease, color .18s ease;
+}
+.pestana:not(:disabled):hover, .mk-tabs button:not(:disabled):hover, .rh-tab:not(:disabled):hover, .af-tab:not(:disabled):hover { filter: none; color: var(--sf-ing) !important; }
+.pestana.on, .mk-tabs button.on, .rh-tab.on, .af-tab[aria-selected="true"] {
+  color: var(--sf-ing) !important; box-shadow: var(--sf-hundido) !important; background: var(--sf-fondo) !important;
+}
+.pestana:focus-visible, .mk-tabs button:focus-visible, .rh-tab:focus-visible, .af-tab:focus-visible { outline: 2px solid var(--sf-ing); outline-offset: 2px; }
+.mk-tabs button.on .mk-cont { background: color-mix(in srgb, var(--sf-ing) 16%, transparent); }
+.mk-tabs button.on .mk-cont.alerta { background: #A33A3A; color: #fff; }
+
+/* ── Tarjetas en relieve (cifras, paneles, pendientes, listas) ── */
+.af-kpi, .af-panel, .rm, .rm-k, .mk-nov-kpi, .mk-nov-p, .mk-nov-lista, .mk-aviso, .mk-preg, .mk-nov-inicio {
+  background: var(--sf-fondo) !important; border: none !important; border-radius: 14px !important;
+  box-shadow: var(--sf-relieve) !important;
+}
+.af-kpi::before, .rm-k::before { display: none !important; }
+.af-kpis, .mk-nov-kpis, .rm-kpis { gap: 18px; }
+.mk-nov-pend { gap: 18px; }
+.af-kpi, .mk-nov-kpi, .rm-k { padding: 16px 18px; }
+.af-kpi-t, .mk-nov-kpi span { font-size: 11px; font-weight: 700; letter-spacing: .8px; color: var(--sf-suave); }
+.mk-nov-kpi b, .af-kpi-v { font-size: 27px; line-height: 1.1; margin-top: 8px; }
+.af-panel { padding: 20px 22px; margin-bottom: 20px; }
+.mk-nov-p { padding: 16px 18px; }
+.mk-nov-lista { overflow: hidden; }
+.mk-nov-intro b { font-family: var(--letra-titulo); }
+.mk-aviso-i, .mk-nov-ico, .mk-nov-inicio .mk-aviso-i { border-radius: 12px !important; background: var(--sf-fondo) !important; box-shadow: var(--sf-hundido); color: var(--sf-titulo) !important; }
+.mk-aviso.on .mk-aviso-i, .mk-nov-h-i.bienvenida .mk-nov-ico, .mk-nov-inicio .mk-aviso-i { color: var(--sf-ing) !important; }
+.mk-nov-h-i.respuesta .mk-nov-ico { color: var(--sf-bien) !important; }
+
+/* ── Hundidos: avisos y cajas de tablas ── */
+.af-aviso, .af-param {
+  background: var(--sf-fondo) !important; border: none !important; border-radius: 12px !important; box-shadow: var(--sf-hundido);
+}
+.af-tabla-caja { border: none !important; border-radius: 12px !important; box-shadow: var(--sf-hundido); }
+
+/* ── Dentro del panel, el “blanco” de las tablas pasa al color del panel ── */
+.modulo-cuerpo table thead th { background: transparent; }
+
+/* ── Teléfono ── */
+@media (max-width: 768px) {
+  .modulo-encabezado { margin-bottom: 14px; }
+  .modulo-titulo { font-size: 21px; }
+  .modulo-intro { display: none; }
+  .modulo-icono { width: 40px; height: 40px; }
+  .pestanas, .mk-tabs, .rh-tabs, .af-tabs { flex-wrap: nowrap !important; overflow-x: auto !important; -webkit-overflow-scrolling: touch; padding: 4px 4px 10px; margin-left: -4px; margin-right: -4px; }
+  .pestana, .mk-tabs button, .rh-tab, .af-tab { flex: 0 0 auto !important; min-height: 44px; }
+  .af-kpis, .mk-nov-kpis { gap: 12px; }
+}
+@media print {
+  .modulo-pagina { box-shadow: none !important; background: #fff !important; padding: 0 !important; }
+  .modulo-encabezado { display: none; }
+}
