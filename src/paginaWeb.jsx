@@ -26,6 +26,7 @@ const HOST_PUBLICO = "seeds-english-school.vercel.app";
 const fechaHora = (f) => (f ? new Date(f).toLocaleString("es-HN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const VACIO = { paginas: {}, css: "", html: "" };
+const NOMBRES = { "/": "Inicio", "/conocenos/": "Conócenos", "/programas/": "Programas", "/programas/presencial/": "Programas · Inglés presencial", "/programas/online/": "Programas · Seeds Online", "/programas/tech/": "Programas · Seeds Tech", "/docentes/": "Docentes", "/galeria/": "Galería", "/preguntas-frecuentes/": "Preguntas frecuentes" };
 const NOMBRE_TIPO = { texto: "Texto", html: "Contenido (HTML)", img: "Foto", fondo: "Foto de fondo", enlace: "Enlace", ocultar: "Oculto", duplicar: "Duplicado", despues: "HTML agregado", color: "Color de letra", colorFondo: "Color de fondo" };
 
 // Selector CSS estable para un elemento de la página
@@ -34,13 +35,15 @@ function selectorDe(el) {
   const partes = [];
   while (el && el.nodeType === 1 && el !== doc.body && el !== doc.documentElement) {
     if (el.id && !/^\d/.test(el.id) && doc.querySelectorAll("#" + CSS.escape(el.id)).length === 1) { partes.unshift("#" + CSS.escape(el.id)); break; }
+    const did = el.getAttribute("data-id");
+    if (did && doc.querySelectorAll(`[data-id="${CSS.escape(did)}"]`).length === 1) { partes.unshift(`[data-id="${CSS.escape(did)}"]`); break; }
     const tag = el.tagName.toLowerCase();
     let n = 1, h = el;
     while ((h = h.previousElementSibling)) if (h.tagName === el.tagName) n++;
     partes.unshift(`${tag}:nth-of-type(${n})`);
     el = el.parentElement;
   }
-  if (partes.length && !partes[0].startsWith("#")) partes.unshift("body");
+  if (partes.length && !/^[#[]/.test(partes[0])) partes.unshift("body");
   return partes.join(" > ");
 }
 const fondoDe = (el) => { const m = (el.ownerDocument.defaultView.getComputedStyle(el).backgroundImage || "").match(/url\(["']?([^"')]+)/); return m ? m[1] : ""; };
@@ -231,7 +234,7 @@ export function PaginaWeb({ showToast }) {
   const [ancho, setAncho] = useState("pc");
   const [pest, setPest] = useState("cambios");
   const [sel, setSel] = useState(null);
-  const [paginas, setPaginas] = useState([{ ruta: "/", nombre: "Inicio" }]);
+  const [paginas, setPaginas] = useState(Object.entries(NOMBRES).map(([r, n]) => ({ ruta: r, nombre: n })));
   const [verHist, setVerHist] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [movilVer, setMovilVer] = useState(true);
@@ -271,7 +274,7 @@ export function PaginaWeb({ showToast }) {
     s.textContent = `.seeds-hover{outline:2px dashed #D9641E!important;outline-offset:2px!important;cursor:pointer!important}.seeds-sel{outline:3px solid #D9641E!important;outline-offset:2px!important}[data-seeds-oculto]{display:block!important;opacity:.25!important;outline:2px dashed #A33A3A!important}`;
     doc.head.appendChild(s);
     // Páginas del menú
-    const vistas = new Map([["/", "Inicio"]]);
+    const vistas = new Map(Object.entries(NOMBRES));
     doc.querySelectorAll("a[href]").forEach((a) => {
       try { const u = new URL(a.getAttribute("href"), "https://" + HOST_PUBLICO + "/"); if (u.host !== HOST_PUBLICO || /\.[a-z0-9]{2,5}$/i.test(u.pathname) || u.pathname.startsWith("/wp-")) return; const r = normalizarRuta(u.pathname); const t = a.textContent.trim().replace(/\s+/g, " "); if (t && t.length < 40 && !vistas.has(r)) vistas.set(r, t); } catch { /* enlace raro */ }
     });
