@@ -20,8 +20,9 @@ import { SelectorFondo } from "./fondo";
 import { MembreteEncuesta, PreguntaEncuesta, EncuestasDesercion, useEncuestas, reporteMatricula, linkWhatsApp } from "./desercion";
 import { DocenteApp } from "./docentes";
 import { qrPendiente } from "./marcasDocentes";
-import { LogOut, RefreshCw, GraduationCap, UserMinus, UserPlus, Smile, Plus, Bell, Menu as MenuIcon, ChevronLeft as AtrasIcon, Newspaper } from "lucide-react";
+import { LogOut, RefreshCw, GraduationCap, UserMinus, UserPlus, Smile, Plus, Bell, Menu as MenuIcon, ChevronLeft as AtrasIcon, Newspaper, Globe } from "lucide-react";
 import { Novedades } from "./marketingNovedades";
+import { PaginaWeb } from "./paginaWeb";
 import { Avisos, Bienvenida, useMarketingDatos, nuevosSinBienvenida, DIAS_ENCUESTA_GENERAL } from "./marketingAvisos";
 import "./resumenMes.css";
 import "./desercion.css";
@@ -105,6 +106,7 @@ export const PAGINAS_MARKETING = [
   { id: "bienvenida", label: "Bienvenida", icon: UserPlus },
   { id: "satisfaccion", label: "Satisfacción de la escuela", icon: Smile },
   { id: "bajas", label: "Alumnos dados de baja", icon: UserMinus },
+  { id: "web", label: "Página web", icon: Globe, texto: "Constructor de la página pública: páginas, secciones, colores, fotos y textos con vista previa en vivo." },
 ];
 
 // Panel de Marketing. Administración lo ve con pestañas arriba; la cuenta de
@@ -138,6 +140,7 @@ export function MarketingPanel({ data, showToast, estado, tab: tabExt, onTab }) 
         </>
       )}
       {tab === "satisfaccion" && <Satisfaccion data={data} showToast={showToast} />}
+      {tab === "web" && <PaginaWeb showToast={showToast} />}
     </div>
   );
 }
