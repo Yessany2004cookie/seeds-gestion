@@ -13,7 +13,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "./supabaseClient";
 import { ExternalLink, Upload, History, Save, Undo2, ImageOff, Globe, Monitor, Smartphone, MousePointer2, Navigation, EyeOff, Copy, Trash2, Code2, Type, Image as ImageIcon, Link2, Palette, X, ListChecks } from "lucide-react";
-import { seedsAplicar, normalizarRuta } from "./webAplicar";
+import { APLICAR_JS, normalizarRuta } from "./webAplicar";
 import "./resumenMes.css";
 import "./desercion.css";
 import "./marketing.css";
@@ -25,6 +25,9 @@ export const URL_PAGINA_WEB = "https://seeds-english-school.vercel.app/";
 const HOST_PUBLICO = "seeds-english-school.vercel.app";
 const fechaHora = (f) => (f ? new Date(f).toLocaleString("es-HN", { day: "numeric", month: "short", hour: "numeric", minute: "2-digit" }) : "—");
 const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+// La misma función que aplica los cambios en la página pública
+let fnAplicar = null;
+const seedsAplicar = (doc, lista) => { if (!fnAplicar) fnAplicar = new Function("doc", "lista", APLICAR_JS + "\nseedsAplicar(doc, lista);"); fnAplicar(doc, lista); };
 const VACIO = { paginas: {}, css: "", html: "" };
 const NOMBRES = { "/": "Inicio", "/conocenos/": "Conócenos", "/programas/": "Programas", "/programas/presencial/": "Programas · Inglés presencial", "/programas/online/": "Programas · Seeds Online", "/programas/tech/": "Programas · Seeds Tech", "/docentes/": "Docentes", "/galeria/": "Galería", "/preguntas-frecuentes/": "Preguntas frecuentes" };
 const NOMBRE_TIPO = { texto: "Texto", html: "Contenido (HTML)", img: "Foto", fondo: "Foto de fondo", enlace: "Enlace", ocultar: "Oculto", duplicar: "Duplicado", despues: "HTML agregado", color: "Color de letra", colorFondo: "Color de fondo" };
