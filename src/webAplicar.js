@@ -16,7 +16,3 @@ else if(c.tipo==='duplicar'){var k=el.cloneNode(true);k.removeAttribute('id');el
 else if(c.tipo==='despues'){el.insertAdjacentHTML('afterend',c.valor);}
 else if(c.tipo==='color'){el.style.setProperty('color',c.valor,'important');}
 else if(c.tipo==='colorFondo'){el.style.setProperty('background-color',c.valor,'important');}}}`;
-
-
-// Para el editor: la misma función, lista para usar
-export const seedsAplicar = new Function('doc', 'lista', APLICAR_JS + '\nseedsAplicar(doc, lista);');
