@@ -23,11 +23,24 @@ export const PESTANAS_DOCENTE = [
   { id: "reporte", label: "Check list de la clase", modulo: "reflections" }, { id: "solicitudes", label: "Solicitudes", modulo: "solicitudes" },
 ];
 import { SelectorFondo } from "./fondo";
+import { ModuloPagina } from "./navegacion";
 import { Bitacora, AdminBitacoras, PortadaCuero, useVueltaHoja, ESTILOS_LIBRO, ComboMaestros } from "./bitacora";
 import {
   LogOut, Users, BookOpen, Check, X, Menu, Send, Home, ClipboardList, ChevronLeft as AtrasIcon,
-  MessageSquare, FileText, Phone, MapPin, Plus, Trash2, RefreshCw, Save, Inbox, KeyRound, UserCheck, ChevronLeft, ChevronRight,
+  MessageSquare, FileText, Phone, MapPin, Clock, CheckSquare, Plus, Trash2, RefreshCw, Save, Inbox, KeyRound, UserCheck, ChevronLeft, ChevronRight,
 } from "lucide-react";
+
+// Qué se hace en cada página del portal (encabezado de la página)
+const TEXTOS_DOCENTE = {
+  marcas: "Marque su entrada y su salida desde la escuela y revise sus horas del mes.",
+  grupos: "Sus grupos de clase con sus alumnos y los datos de contacto de los padres.",
+  asistencia: "Pase lista de hoy y revise o corrija los días anteriores.",
+  parte: "Asistencias e inasistencias del mes de cada grupo, listas en PDF o Excel.",
+  bitacora: "Escriba lo que hizo en cada clase.",
+  reflections: "Anote el avance o la conducta de un alumno.",
+  reporte: "Llene el check list al terminar cada clase.",
+  solicitudes: "Pida algo a administración y vea la respuesta.",
+};
 
 // ── Estilos (mismos del sistema) ──
 const NAR = "#EA580C";
@@ -224,7 +237,7 @@ export function DocenteApp({ session, perfil, onVolver }) {
             <div className="hide-mobile" style={{ fontSize: 12, color: "#64748B", textAlign: "right" }}><div style={{ fontWeight: 700, color: "#1E293B" }}>{datos.maestro?.nombre || ""}</div><div>{session.user.email}</div></div>
           </div>
         </header>
-        <div style={{ flex: 1, overflow: "auto", padding: 20 }}>{cargando ? <Vacio>Cargando…</Vacio> : paginas[pagina]}</div>
+        <div style={{ flex: 1, overflow: "auto", padding: 20 }}>{cargando ? <Vacio>Cargando…</Vacio> : pagina === "inicio" ? paginas[pagina] : <ModuloPagina key={pagina} item={NAV.find((n) => n.id === pagina)} grupo={{ label: "Portal docente", icon: Home }} texto={TEXTOS_DOCENTE[pagina]}>{paginas[pagina]}</ModuloPagina>}</div>
       </main>
       <Toast toast={toast} />
       {!cargando && modulos.listo && modulos.activo("marcas") && <VentanaMarcar maestroId={perfil.maestro_id} onMarcado={marcado} />}
@@ -735,23 +748,22 @@ function SolicitudesDocente({ maestroId, avisar }) {
 export function AdminDocentesPage({ data, showToast }) {
   const [tab, setTab] = useState("solicitudes");
   const [error, setError] = useState("");
-  const tBtn = (a) => ({ padding: "10px 16px", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, fontFamily: "inherit", borderBottom: a ? `3px solid ${NAR}` : "3px solid transparent", background: "transparent", color: a ? NAR : "#64748B" });
   const props = { data, showToast, setError };
   const modulos = useModulos(true);
   const TABS = [
-    { id: "solicitudes", label: "📥 Solicitudes", modulo: "solicitudes" },
-    { id: "marcas", label: "🕘 Entrada y salida", modulo: "marcas" },
-    { id: "asistencia", label: "✅ Asistencia", modulo: "asistencia" },
-    { id: "reflections", label: "💬 Reflections", modulo: "reflections" },
-    { id: "reportes", label: "📋 Check list de clase", modulo: "reflections" },
-    { id: "bitacoras", label: "📖 Bitácoras", modulo: "bitacoras" },
+    { id: "solicitudes", label: "Solicitudes", icon: Inbox, modulo: "solicitudes" },
+    { id: "marcas", label: "Entrada y salida", icon: Clock, modulo: "marcas" },
+    { id: "asistencia", label: "Asistencia", icon: CheckSquare, modulo: "asistencia" },
+    { id: "reflections", label: "Reflections", icon: MessageSquare, modulo: "reflections" },
+    { id: "reportes", label: "Check list de clase", icon: ClipboardList, modulo: "reflections" },
+    { id: "bitacoras", label: "Bitácoras", icon: BookOpen, modulo: "bitacoras" },
   ].filter((t) => modulos.activo(t.modulo));
   const tabVisible = TABS.some((t) => t.id === tab) ? tab : TABS[0]?.id;
   if (!TABS.length) return <div style={{ ...card, fontSize: 13, color: "#64748B" }}>No hay partes de Gestión curricular activas. Puede encenderlas en Configuración → Sistema y respaldos.</div>;
   return (<div>
     {error && (error.startsWith("Falta activar") ? <AvisoActivarModulo showToast={showToast} /> : <div style={{ ...card, background: "#FFF7ED", border: "1px solid #FDBA74", color: "#9A3412", fontSize: 13 }}>⚠ {error}</div>)}
-    <div style={{ display: "flex", borderBottom: "1px solid #E2E8F0", marginBottom: 16, flexWrap: "wrap" }}>
-      {TABS.map((t) => <button key={t.id} onClick={() => setTab(t.id)} style={tBtn(tabVisible === t.id)}>{t.label}</button>)}
+    <div className="pestanas" role="tablist">
+      {TABS.map((t) => <button key={t.id} onClick={() => setTab(t.id)} role="tab" aria-selected={tabVisible === t.id} className={"pestana"+((tabVisible === t.id)?" on":"")}><t.icon size={15} />{t.label}</button>)}
     </div>
     {tabVisible === "solicitudes" && <AdminSolicitudes {...props} />}
     {tabVisible === "marcas" && <AdminMarcas data={data} showToast={showToast} />}
@@ -794,7 +806,7 @@ function AdminSolicitudes({ data, showToast, setError }) {
       <button onClick={cargar} style={btnO}><RefreshCw size={13} />Actualizar</button>
     </div>
     {visibles.length === 0 ? <div style={card}><Vacio>No hay solicitudes {filtro === "abiertas" ? "abiertas" : ""}.</Vacio></div> : visibles.map((s) => { const e = ESTADO_SOL[s.estado] || ESTADO_SOL.pendiente; return (
-      <div key={s.id} style={{ ...card, borderLeft: `3px solid ${e.c}` }}>
+      <div key={s.id} style={card}>
         <div style={{ display: "flex", justifyContent: "space-between", gap: 8, flexWrap: "wrap" }}>
           <div>
             <div style={{ fontSize: 14, fontWeight: 700, color: "#1E293B" }}>{s.asunto}</div>
@@ -1075,7 +1087,7 @@ export function AlertasInactividad({ data, loadData, showToast }) {
   const td = { padding: "10px", borderBottom: "1px solid #FFEDD5", fontSize: 13, verticalAlign: "middle" };
 
   return (
-    <div style={{ ...card, border: "1px solid #FDBA74", borderLeft: `4px solid ${NAR}`, padding: 0, overflow: "hidden" }}>
+    <div style={{ ...card, padding: 0, overflow: "hidden" }}>
       <div style={{ padding: "14px 18px", background: "#FFF7ED" }}>
         <div style={{ fontSize: 15, fontWeight: 800, color: "#9A3412" }}>⚠ Alumnos que llevan 2 meses sin asistir ({candidatos.length})</div>
         <div style={{ fontSize: 12, color: "#9A3412", marginTop: 2 }}>Según las libretas de asistencia de los docentes. Te sugerimos pasarlos a inactivo para no seguir generándoles cobros.</div>

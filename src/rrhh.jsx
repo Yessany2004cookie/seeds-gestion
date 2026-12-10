@@ -19,7 +19,8 @@ import { useMarca } from "./marca";
 import { SelectorFondo } from "./fondo";
 import { DocenteApp } from "./docentes";
 import { turnos, duracion, qrPendiente } from "./marcasDocentes";
-import { LogOut, RefreshCw, GraduationCap, Clock, ClipboardCheck, Heart, Menu as MenuIcon, ChevronLeft as AtrasIcon, Eye } from "lucide-react";
+import { LogOut, RefreshCw, GraduationCap, Clock, ClipboardCheck, Heart, Briefcase, Menu as MenuIcon, ChevronLeft as AtrasIcon, Eye } from "lucide-react";
+import { ModuloPagina } from "./navegacion";
 import "./inicioSoft.css";
 import "./rrhh.css";
 
@@ -453,9 +454,9 @@ function TabMarketing({ showToast }) {
 //  PANEL (administración y cuenta de solo lectura)
 // ════════════════════════════════════════════════════════════
 export const PAGINAS_RRHH = [
-  { id: "marcas", label: "Entrada y salida", icon: Clock },
-  { id: "lista", label: "Quién pasa lista", icon: ClipboardCheck },
-  { id: "marketing", label: "Resultados de Marketing", icon: Heart },
+  { id: "marcas", label: "Entrada y salida", icon: Clock, texto: "A qué hora entra y sale cada docente, cuántas horas trabaja y quién llega tarde." },
+  { id: "lista", label: "Quién pasa lista", icon: ClipboardCheck, texto: "Qué docentes pasan lista en sus días de clase y quiénes no." },
+  { id: "marketing", label: "Resultados de Marketing", icon: Heart, texto: "Cómo responden las familias: encuestas de salida y de satisfacción." },
 ];
 
 export function RecursosHumanosPanel({ showToast, tab: tabExt }) {
@@ -526,7 +527,7 @@ export function RrhhApp({ session, perfil }) {
             <div style={{ fontSize: 12, color: "#64748B" }} className="hide-mobile">{session.user.email}</div>
           </div>
         </header>
-        <div style={{ flex: 1, overflow: "auto", padding: 20 }}><RecursosHumanosPanel key={version} showToast={avisar} tab={actual.id} /></div>
+        <div style={{ flex: 1, overflow: "auto", padding: 20 }}><ModuloPagina key={actual.id} item={actual} grupo={{ label: "Recursos humanos", icon: Briefcase }} texto={actual.texto}><RecursosHumanosPanel key={version} showToast={avisar} tab={actual.id} /></ModuloPagina></div>
       </main>
       {toast && <div className="vidrio-ahumado aviso-flotante" role="status">
         <span className="aviso-icono" style={{ background: toast.type === "success" ? "#10B981" : "#EF4444" }}>{toast.type === "success" ? "✓" : "!"}</span>
