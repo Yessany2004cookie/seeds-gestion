@@ -1,6 +1,0 @@
-{
-  "rewrites": [
-    { "source": "/web", "destination": "/sitio.html" },
-    { "source": "/web/:ruta*", "destination": "/sitio.html" }
-  ]
-}
