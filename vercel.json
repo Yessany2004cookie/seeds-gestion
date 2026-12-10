@@ -1,0 +1,8 @@
+{
+  "rewrites": [
+    { "source": "/", "has": [{ "type": "host", "value": "seeds-english-school.vercel.app" }], "destination": "/sitio.html" },
+    { "source": "/:ruta((?!api/|assets/|sitio\\.html).*)", "has": [{ "type": "host", "value": "seeds-english-school.vercel.app" }], "destination": "/sitio.html" },
+    { "source": "/web", "destination": "/sitio.html" },
+    { "source": "/web/:ruta*", "destination": "/sitio.html" }
+  ]
+}

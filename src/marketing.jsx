@@ -106,7 +106,7 @@ export const PAGINAS_MARKETING = [
   { id: "bienvenida", label: "Bienvenida", icon: UserPlus },
   { id: "satisfaccion", label: "Satisfacción de la escuela", icon: Smile },
   { id: "bajas", label: "Alumnos dados de baja", icon: UserMinus },
-  { id: "web", label: "Página web", icon: Globe },
+  { id: "web", label: "Página web", icon: Globe, texto: "Constructor de la página pública: páginas, secciones, colores, fotos y textos con vista previa en vivo." },
 ];
 
 // Panel de Marketing. Administración lo ve con pestañas arriba; la cuenta de

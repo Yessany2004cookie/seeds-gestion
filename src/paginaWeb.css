@@ -77,3 +77,101 @@
   .pw-aviso { width: 100%; }
   .pw-num { max-width: none; }
 }
+
+/* ── Constructor: panel de edición a la izquierda, vista previa a la derecha ── */
+.pw-constructor { max-width: none; }
+.pw-constructor .nav-encabezado { margin-bottom: 16px; }
+.pw-aviso-barra { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; box-shadow: var(--sf-hundido); font-size: 13px; color: var(--nv-texto); }
+.pw-aviso-barra b { color: var(--nv-acento); }
+.pw-cuerpo { display: grid; grid-template-columns: minmax(340px, 430px) minmax(0, 1fr); gap: 22px; align-items: start; }
+.pw-lado { min-width: 0; display: grid; gap: 14px; align-content: start; }
+.pw-lado > * { min-width: 0; }
+.pw-pest { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; padding: 6px; border-radius: 12px; box-shadow: var(--sf-hundido); }
+.pw-pest button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; border: none; border-radius: 9px; background: transparent; color: var(--nv-texto); font: 600 12.5px Inter, sans-serif; cursor: pointer; padding: 0 6px; }
+.pw-pest button.on { background: var(--sf-fondo); color: var(--nv-acento); box-shadow: 3px 3px 7px var(--sf-sombra), -3px -3px 7px var(--sf-luz); }
+.pw-lista { display: grid; gap: 10px; }
+.pw-secitem { padding: 8px 10px; }
+.pw-secitem .pw-item-t { gap: 10px; }
+.pw-secitem .pw-item-n { display: flex; flex-direction: column; line-height: 1.25; }
+.pw-secitem .pw-item-n small { font: 400 11.5px Inter, sans-serif; color: var(--nv-suave); }
+.pw-ic { width: 34px !important; height: 34px !important; flex-shrink: 0; }
+.pw-secitem .pw-item-acc { gap: 4px; }
+.pw-secitem .pw-item-acc button { width: 32px; height: 32px; }
+.pw-agregar { width: 100%; justify-content: center; margin-top: 14px; min-height: 44px; }
+.pw-sec-cab { display: flex; gap: 12px; align-items: center; margin: 0 0 14px; }
+.pw-sec-cab b { font: 700 18px Manrope, sans-serif; color: var(--nv-titulo); }
+.pw-lado .pw-panel + .pw-panel, .pw-lado .pw-panel + .pw-elems, .pw-lado .pw-elems + .pw-panel { margin-top: 14px; }
+.pw-elems { display: grid; gap: 10px; }
+.pw-elems-cab { display: flex; justify-content: space-between; align-items: center; font: 600 13px Inter, sans-serif; color: var(--nv-titulo); padding: 0 2px; }
+.pw-tipos { grid-template-columns: 1fr 1fr; gap: 12px; }
+.pw-tipos .nav-tarjeta { padding: 14px 14px 12px; }
+.pw-tipos .nav-texto { font-size: 12.5px; }
+
+.pw-opc { display: inline-flex; gap: 4px; padding: 4px; border-radius: 10px; box-shadow: var(--sf-hundido); flex-wrap: wrap; }
+.pw-opc button { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 0 12px; border: none; border-radius: 8px; background: transparent; color: var(--nv-texto); font: 600 12.5px Inter, sans-serif; cursor: pointer; }
+.pw-opc button.on { background: var(--sf-fondo); color: var(--nv-acento); box-shadow: 2px 2px 5px var(--sf-sombra), -2px -2px 5px var(--sf-luz); }
+
+.pw-color { display: flex; gap: 12px; align-items: center; }
+.pw-color > input[type=color] { width: 44px; height: 44px; border: none; border-radius: 10px; padding: 0; background: none; cursor: pointer; flex-shrink: 0; box-shadow: 3px 3px 7px var(--sf-sombra), -3px -3px 7px var(--sf-luz); }
+.pw-color > input[type=color]::-webkit-color-swatch-wrapper { padding: 4px; }
+.pw-color > input[type=color]::-webkit-color-swatch { border: none; border-radius: 7px; }
+.pw-color > div { flex: 1; min-width: 0; display: grid; gap: 4px; }
+.pw-hex { padding: 7px 10px; font: 500 13px "IBM Plex Mono", monospace; }
+.pw-paletas { display: grid; grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 8px; }
+.pw-paletas button { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; padding: 10px; border: 2px solid transparent; border-radius: 10px; background: var(--sf-fondo); box-shadow: 3px 3px 7px var(--sf-sombra), -3px -3px 7px var(--sf-luz); font: 600 12.5px Inter, sans-serif; color: var(--nv-titulo); cursor: pointer; }
+.pw-paletas button.on { border-color: #D9641E; }
+.pw-paletas span { display: flex; gap: 3px; }
+.pw-paletas i { width: 18px; height: 18px; border-radius: 50%; display: block; box-shadow: inset 0 0 0 1px rgba(0, 0, 0, .1); }
+
+.pw-pag.on { box-shadow: var(--sf-relieve), inset 0 0 0 2px #E7B48F; }
+.pw-pag-cab { display: flex; gap: 10px; align-items: center; }
+.pw-pag-cab .pw-input { flex: 1; min-width: 0; font-weight: 600; }
+.pw-pag-pie { display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; margin-top: 10px; font-size: 12.5px; color: var(--nv-suave); }
+.pw-ruta { display: inline-flex; align-items: center; gap: 2px; font: 500 12px "IBM Plex Mono", monospace; min-width: 0; flex-wrap: wrap; }
+.pw-ruta .pw-input { width: 130px; padding: 5px 8px; }
+
+.pw-code { font: 400 12.5px/1.55 "IBM Plex Mono", ui-monospace, monospace; white-space: pre; tab-size: 2; background: #1E2125; color: #E6E9EE; border-color: #33373D; }
+.pw-code-alto { min-height: 420px; }
+.pw code { font: 500 12px "IBM Plex Mono", monospace; background: rgba(217, 100, 30, .1); padding: 1px 5px; border-radius: 4px; }
+
+/* Vista previa */
+.pw-previa { position: sticky; top: 12px; min-width: 0; display: grid; gap: 10px; }
+.pw-previa-barra { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pw-marco { margin: 0 auto; width: 100%; border-radius: 14px; overflow: hidden; box-shadow: var(--sf-relieve); background: #fff; transition: max-width .3s ease; }
+.pw-marco.tel { max-width: 390px; border-radius: 28px; border: 8px solid #1B1D21; }
+.pw-marco-barra { display: flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; background: #F1F3F6; border-bottom: 1px solid #E3E6EB; }
+.pw-marco-barra i { width: 10px; height: 10px; border-radius: 50%; background: #D5D9DF; }
+.pw-marco-barra span { margin-left: 10px; font: 500 11.5px "IBM Plex Mono", monospace; color: #6B7280; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw-marco.tel .pw-marco-barra i { display: none; }
+.pw-marco iframe { display: block; width: 100%; height: calc(100vh - 210px); min-height: 560px; border: 0; background: #fff; }
+html[data-fondo="oscuro"] .pw-marco-barra { background: #33363B; border-color: #40444A; }
+html[data-fondo="oscuro"] .pw-marco-barra span { color: #AEBAC1; }
+
+.pw-movil-sw { display: none; }
+@media (max-width: 1100px) {
+  .pw-cuerpo { grid-template-columns: 1fr; }
+  .pw-movil-sw { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 6px; border-radius: 12px; box-shadow: var(--sf-hundido); margin-bottom: 14px; }
+  .pw-movil-sw button { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 44px; border: none; border-radius: 9px; background: transparent; color: var(--nv-texto); font: 600 13.5px Inter, sans-serif; cursor: pointer; }
+  .pw-movil-sw button.on { background: var(--sf-fondo); color: var(--nv-acento); box-shadow: 3px 3px 7px var(--sf-sombra), -3px -3px 7px var(--sf-luz); }
+  .pw-constructor .pw-previa { display: none; position: static; }
+  .pw-constructor.ver-previa .pw-previa { display: grid; }
+  .pw-constructor.ver-previa .pw-lado { display: none; }
+}
+@media (max-width: 768px) {
+  .pw-pest button { min-height: 44px; flex-direction: column; gap: 2px; font-size: 11.5px; }
+  .pw-secitem .pw-item-cab { flex-wrap: wrap; }
+  .pw-secitem .pw-item-acc { width: 100%; justify-content: flex-end; }
+  .pw-secitem .pw-item-acc button { width: 44px; height: 44px; }
+  .pw-tipos { grid-template-columns: 1fr; }
+  .pw-opc button { min-height: 44px; }
+  .pw-marco iframe { height: 70vh; min-height: 480px; }
+  .pw-marco.tel { border-width: 0; border-radius: 14px; }
+  .pw-enc-b .dm-btn { flex: 1 1 45%; }
+}
+.pw-secitem .pw-item-t { overflow: hidden; }
+.pw-secitem .pw-item-n { min-width: 0; flex: 1; }
+.pw-secitem .pw-item-n, .pw-secitem .pw-item-n small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; }
+.pw-secitem .pw-item-n { display: flex; }
+@media (min-width: 769px) { .pw-secitem .pw-item-acc button { width: 30px; height: 30px; } .pw-secitem .pw-item-acc { gap: 3px; } }
+.pw-lista, .pw-elems, .pw-items { grid-template-columns: minmax(0, 1fr); }
+.pw-item, .pw-item-cab { min-width: 0; }

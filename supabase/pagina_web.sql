@@ -1,14 +1,15 @@
 -- ════════════════════════════════════════════════════════════
 -- PÁGINA WEB EDITABLE (Marketing y administración)
 --
--- 1. web_contenido: una fila por sección de la página pública
---    (portada, avisos, programas, cifras, docentes, galería, niveles,
---    Seeds Tech, contacto). El contenido va en "datos" (jsonb).
--- 2. web_historial: copia de cada versión anterior, para poder volver
+-- 1. web_contenido: el sitio completo (clave "sitio"): colores, letras,
+--    datos de contacto, páginas y sus secciones (bloques). Lo edita el
+--    constructor de Marketing → Página web.
+-- 2. web_historial: copia de cada versión anterior (últimas 30), para poder volver
 --    atrás si alguien borra algo por error.
 -- 3. Carpeta de fotos "web" en Storage: cualquiera puede VER las fotos
 --    (la página es pública); solo administración y marketing suben o
 --    borran.
+-- La página pública se sirve desde este mismo proyecto (sitio.html).
 --
 -- La página pública lee web_contenido SIN sesión (solo lectura).
 -- Nadie sin sesión puede cambiar nada. No toca alumnos, cobros ni
@@ -88,51 +89,741 @@ create policy web_fotos_listar on storage.objects for select to authenticated
   using (bucket_id = 'web' and (public.es_admin() or public.es_marketing()));
 
 -- 4. CONTENIDO INICIAL (lo que hoy dice la página) ------------
--- Solo se pone si la sección no existe; nunca pisa lo que Nayeli ya editó.
-insert into public.web_contenido (clave, datos) values
-('portada', jsonb_build_object(
-  'titulo', '¡Domina el inglés desde cualquier lugar o presencialmente!',
-  'texto', 'Clases de inglés para todas las edades, desde los 4 años hasta adultos, con la metodología Pearson. Presencial en Jesús de Otoro u online.',
-  'boton', 'Inscríbete por WhatsApp',
-  'foto', '')),
-('avisos', jsonb_build_object('lista', jsonb_build_array(
-  jsonb_build_object('titulo','Inscripciones abiertas','texto','Big Fun, Big English, Top Notch y Summit. ¡Escríbenos por WhatsApp!','foto','','enlace','','visible',true),
-  jsonb_build_object('titulo','Cursos vacacionales','texto','Big English 1 al 3 y Top Notch 1 en noviembre y diciembre 2026 y enero 2027.','foto','','enlace','','visible',true),
-  jsonb_build_object('titulo','Seeds Online','texto','Top Notch 1 online para jóvenes y adultos.','foto','','enlace','','visible',true),
-  jsonb_build_object('titulo','¿Eres docente?','texto','Envíanos tu CV.','foto','','enlace','https://ewn5iy48.forms.app/formulario-sin-titulo','visible',true)))),
-('programas', jsonb_build_object('lista', jsonb_build_array(
-  jsonb_build_object('titulo','Inglés presencial','texto','Clases en Jesús de Otoro para niños, jóvenes y adultos.','foto',''),
-  jsonb_build_object('titulo','Seeds Online','texto','Aprende inglés desde cualquier lugar.','foto',''),
-  jsonb_build_object('titulo','Seeds Tech','texto','Computación y robótica con docentes ingenieros bilingües.','foto',''),
-  jsonb_build_object('titulo','Cursos vacacionales','texto','Aprovecha las vacaciones para avanzar en inglés.','foto','')))),
-('tech', jsonb_build_object(
-  'texto', 'Programación, robótica, diseño 3D, pensamiento computacional e inglés técnico, con docentes ingenieros bilingües.',
-  'avance', 60)),
-('cifras', jsonb_build_object('alumnos_auto', true, 'alumnos', 97, 'niveles', 12, 'equipo', 10)),
-('niveles', jsonb_build_object('lista', jsonb_build_array(
-  jsonb_build_object('nombre','Big English 1 al 6','texto','Seis niveles de la serie Big English de Pearson para niños. Cursos vacacionales de los niveles 1 al 3.'),
-  jsonb_build_object('nombre','Top Notch','texto','Fundamentals, 1, 2 y 3 para jóvenes y adultos. Top Notch 1 también online y en vacaciones.'),
-  jsonb_build_object('nombre','Summit 1 y 2','texto','Inglés avanzado para jóvenes que vienen de los niveles de Seeds y adultos bilingües.')))),
-('docentes', jsonb_build_object('lista', jsonb_build_array(
-  jsonb_build_object('nombre','Mister Kerling Cantarero','cargo','Fundador','foto',''),
-  jsonb_build_object('nombre','Ing. Yessany Lizeth Lemus','cargo','Directora','foto',''),
-  jsonb_build_object('nombre','Ing. Nayeli Benitez','cargo','Editora','foto',''),
-  jsonb_build_object('nombre','Lic. Mayling Lizeth Cantarero','cargo','Pedagoga bilingüe','foto',''),
-  jsonb_build_object('nombre','Lic. Noemi Orellana','cargo','Pedagoga bilingüe','foto',''),
-  jsonb_build_object('nombre','Miss Anny Reyes Andrade','cargo','Docente de inglés','foto',''),
-  jsonb_build_object('nombre','Mr. Edgardo Lemus Cantarero','cargo','Docente','foto',''),
-  jsonb_build_object('nombre','Miss Abby Tosta','cargo','Docente de inglés','foto',''),
-  jsonb_build_object('nombre','Miss Angelica Tosta','cargo','Asistente','foto',''),
-  jsonb_build_object('nombre','Miss Jeally Cantarero','cargo','Docente de inglés','foto','')))),
-('galeria', jsonb_build_object('lista', '[]'::jsonb)),
-('contacto', jsonb_build_object(
-  'telefono', '(+504) 8976-6542',
-  'whatsapp', '50489766542',
-  'correo', 'seedsenglishschoolcantarero@gmail.com',
-  'direccion', 'Calle Escuela Carías, hacia el este, Jesús de Otoro, Honduras',
-  'facebook', 'https://www.facebook.com/profile.php?id=100064005106825',
-  'instagram', 'https://www.instagram.com/seeds_english_school2024/',
-  'tiktok', 'https://www.tiktok.com/@seedenglishschool'))
+-- Todo el sitio es un solo documento (clave "sitio"): tema (colores,
+-- letras, contacto) y páginas con sus secciones. Solo se pone si no
+-- existe; nunca pisa lo que Marketing ya editó.
+insert into public.web_contenido (clave, datos) values ('sitio', $sitio$
+{
+ "tema": {
+  "nombre": "Seeds English School",
+  "logo": "",
+  "primario": "#D9641E",
+  "secundario": "#1B2A4A",
+  "fondo": "#FFFFFF",
+  "fondo2": "#F6F3EF",
+  "texto": "#1F2937",
+  "letraTitulo": "Manrope",
+  "letraTexto": "Inter",
+  "redondeo": 14,
+  "telefono": "(+504) 8976-6542",
+  "whatsapp": "50489766542",
+  "correo": "seedsenglishschoolcantarero@gmail.com",
+  "direccion": "Calle Escuela Carías, hacia el este, Jesús de Otoro, Honduras",
+  "lat": "14.480496",
+  "lng": "-87.9799",
+  "facebook": "https://www.facebook.com/profile.php?id=100064005106825",
+  "instagram": "https://www.instagram.com/seeds_english_school2024/",
+  "tiktok": "https://www.tiktok.com/@seedenglishschool",
+  "botonMenu": "Inscríbete",
+  "css": ""
+ },
+ "paginas": [
+  {
+   "id": "inicio",
+   "titulo": "Inicio",
+   "ruta": "",
+   "enMenu": true,
+   "secciones": [
+    {
+     "id": "kkpq90k",
+     "tipo": "portada",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Clases de inglés para todas las edades, desde los 4 años hasta adultos, con la metodología Pearson.",
+     "eti": "Seeds English School",
+     "titulo": "¡Domina el inglés desde cualquier lugar o presencialmente!",
+     "foto": "",
+     "boton": "Inscríbete por WhatsApp",
+     "enlace": "https://wa.me/50489766542",
+     "boton2": "Ver niveles",
+     "enlace2": "/niveles"
+    },
+    {
+     "id": "aymduk3",
+     "tipo": "tarjetas",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Elige la forma de aprender que mejor se adapta a ti.",
+     "titulo": "Nuestros programas",
+     "columnas": "4",
+     "items": [
+      {
+       "visible": true,
+       "titulo": "Inglés presencial",
+       "texto": "Clases en Jesús de Otoro para niños, jóvenes y adultos, con la metodología Pearson.",
+       "foto": "",
+       "boton": "Más información",
+       "enlace": "https://wa.me/50489766542"
+      },
+      {
+       "visible": true,
+       "titulo": "Seeds Online",
+       "texto": "Aprende inglés desde cualquier lugar con clases en vivo.",
+       "foto": "",
+       "boton": "Más información",
+       "enlace": "https://wa.me/50489766542"
+      },
+      {
+       "visible": true,
+       "titulo": "Seeds Tech",
+       "eti": "Próximamente",
+       "texto": "Computación y robótica con docentes ingenieros bilingües.",
+       "foto": "",
+       "boton": "Más información",
+       "enlace": "https://wa.me/50489766542"
+      },
+      {
+       "visible": true,
+       "titulo": "Cursos vacacionales",
+       "texto": "Aprovecha las vacaciones para avanzar en inglés.",
+       "foto": "",
+       "boton": "Más información",
+       "enlace": "https://wa.me/50489766542"
+      }
+     ]
+    },
+    {
+     "id": "ks6gdqo",
+     "tipo": "texto",
+     "visible": true,
+     "estilo": {
+      "fondo": "#1B2A4A",
+      "texto": "#FFFFFF"
+     },
+     "descripcion": "No tiro basura. Cuidamos nuestra escuela y nuestra comunidad.",
+     "eti": "Nuestro lema",
+     "titulo": "I Don't Litter",
+     "foto": "",
+     "lado": "der",
+     "boton": "Conoce nuestra historia",
+     "enlace": "/conocenos"
+    },
+    {
+     "id": "47hyh06",
+     "tipo": "tarjetas",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Lo más reciente de la escuela.",
+     "titulo": "Seeds Avisos",
+     "columnas": "3",
+     "items": [
+      {
+       "visible": true,
+       "titulo": "Inscripciones abiertas",
+       "texto": "Big Fun, Big English, Top Notch y Summit.",
+       "boton": "Inscribirme",
+       "enlace": "https://wa.me/50489766542"
+      },
+      {
+       "visible": true,
+       "titulo": "Cursos vacacionales",
+       "texto": "Big English 1 al 3 y Top Notch 1 en noviembre y diciembre 2026 y enero 2027."
+      },
+      {
+       "visible": true,
+       "titulo": "Seeds Online",
+       "texto": "Top Notch 1 online para jóvenes y adultos."
+      },
+      {
+       "visible": true,
+       "titulo": "Docentes certificados",
+       "texto": "Nuestros docentes cuentan con certificación Pearson."
+      },
+      {
+       "visible": true,
+       "titulo": "Online y presencial",
+       "texto": "Clases en Jesús de Otoro y desde cualquier lugar."
+      },
+      {
+       "visible": true,
+       "titulo": "¿Eres docente?",
+       "texto": "Envíanos tu CV.",
+       "boton": "Enviar CV",
+       "enlace": "https://ewn5iy48.forms.app/formulario-sin-titulo"
+      }
+     ]
+    },
+    {
+     "id": "35124y4",
+     "tipo": "progreso",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Programación, robótica, diseño 3D, pensamiento computacional e inglés técnico, con docentes ingenieros bilingües.",
+     "eti": "Próximamente",
+     "titulo": "Seeds Tech",
+     "avance": 60,
+     "boton": "Pedir información",
+     "enlace": "https://wa.me/50489766542"
+    },
+    {
+     "id": "luys0oq",
+     "tipo": "tarjetas",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "12 niveles de inglés con libros de Pearson.",
+     "titulo": "Niveles",
+     "columnas": "3",
+     "items": [
+      {
+       "visible": true,
+       "titulo": "Big English 1 al 6",
+       "eti": "Niños",
+       "texto": "Seis niveles de la serie Big English de Pearson. Cursos vacacionales de los niveles 1 al 3."
+      },
+      {
+       "visible": true,
+       "titulo": "Top Notch",
+       "eti": "Jóvenes y adultos",
+       "texto": "Fundamentals, 1, 2 y 3. Top Notch 1 también online y en vacaciones."
+      },
+      {
+       "visible": true,
+       "titulo": "Summit 1 y 2",
+       "eti": "Avanzado",
+       "texto": "Inglés avanzado para jóvenes que vienen de los niveles de Seeds y adultos bilingües."
+      }
+     ]
+    },
+    {
+     "id": "g16j6e8",
+     "tipo": "cifras",
+     "visible": true,
+     "estilo": {
+      "fondo": "#D9641E",
+      "texto": "#FFFFFF"
+     },
+     "descripcion": "",
+     "titulo": "",
+     "items": [
+      {
+       "visible": true,
+       "auto": true,
+       "numero": "97",
+       "texto": "Alumnos activos"
+      },
+      {
+       "visible": true,
+       "numero": "12",
+       "texto": "Niveles de inglés"
+      },
+      {
+       "visible": true,
+       "numero": "10",
+       "texto": "Integrantes del equipo"
+      }
+     ]
+    },
+    {
+     "id": "e25jgrb",
+     "tipo": "equipo",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Docentes con certificación Pearson.",
+     "titulo": "Nuestro equipo",
+     "items": [
+      {
+       "visible": true,
+       "nombre": "Mister Kerling Cantarero",
+       "cargo": "Fundador",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Ing. Yessany Lizeth Lemus",
+       "cargo": "Directora",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Ing. Nayeli Benitez",
+       "cargo": "Editora",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Lic. Mayling Lizeth Cantarero",
+       "cargo": "Pedagoga bilingüe",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Lic. Noemi Orellana",
+       "cargo": "Pedagoga bilingüe",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Miss Anny Reyes Andrade",
+       "cargo": "Docente de inglés",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Mr. Edgardo Lemus Cantarero",
+       "cargo": "Docente",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Miss Abby Tosta",
+       "cargo": "Docente de inglés",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Miss Angelica Tosta",
+       "cargo": "Asistente",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Miss Jeally Cantarero",
+       "cargo": "Docente de inglés",
+       "foto": ""
+      }
+     ]
+    },
+    {
+     "id": "pe0hd9p",
+     "tipo": "galeria",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Momentos de nuestras clases y actividades.",
+     "titulo": "Galería",
+     "items": []
+    },
+    {
+     "id": "513z4ik",
+     "tipo": "contacto",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Estamos en Jesús de Otoro. Escríbenos y con gusto te atendemos.",
+     "titulo": "Visítanos",
+     "mapa": true
+    }
+   ]
+  },
+  {
+   "id": "conocenos",
+   "titulo": "Conócenos",
+   "ruta": "conocenos",
+   "enMenu": true,
+   "secciones": [
+    {
+     "id": "fmxq1z0",
+     "tipo": "portada",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Somos una escuela de inglés en Jesús de Otoro.",
+     "eti": "Conócenos",
+     "titulo": "Sembramos inglés para el futuro",
+     "foto": "",
+     "boton": "Escríbenos",
+     "enlace": "https://wa.me/50489766542"
+    },
+    {
+     "id": "wugbye3",
+     "tipo": "texto",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Escriba aquí la historia de la escuela.",
+     "eti": "Nuestra historia",
+     "titulo": "Seeds English School",
+     "foto": "",
+     "lado": "der"
+    },
+    {
+     "id": "px4b0li",
+     "tipo": "equipo",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Docentes con certificación Pearson.",
+     "titulo": "Nuestro equipo",
+     "items": [
+      {
+       "visible": true,
+       "nombre": "Mister Kerling Cantarero",
+       "cargo": "Fundador",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Ing. Yessany Lizeth Lemus",
+       "cargo": "Directora",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Ing. Nayeli Benitez",
+       "cargo": "Editora",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Lic. Mayling Lizeth Cantarero",
+       "cargo": "Pedagoga bilingüe",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Lic. Noemi Orellana",
+       "cargo": "Pedagoga bilingüe",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Miss Anny Reyes Andrade",
+       "cargo": "Docente de inglés",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Mr. Edgardo Lemus Cantarero",
+       "cargo": "Docente",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Miss Abby Tosta",
+       "cargo": "Docente de inglés",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Miss Angelica Tosta",
+       "cargo": "Asistente",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Miss Jeally Cantarero",
+       "cargo": "Docente de inglés",
+       "foto": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "programas",
+   "titulo": "Programas",
+   "ruta": "programas",
+   "enMenu": true,
+   "secciones": [
+    {
+     "id": "m49bh29",
+     "tipo": "tarjetas",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Elige la forma de aprender que mejor se adapta a ti.",
+     "titulo": "Nuestros programas",
+     "columnas": "4",
+     "items": [
+      {
+       "visible": true,
+       "titulo": "Inglés presencial",
+       "texto": "Clases en Jesús de Otoro para niños, jóvenes y adultos, con la metodología Pearson.",
+       "foto": "",
+       "boton": "Más información",
+       "enlace": "https://wa.me/50489766542"
+      },
+      {
+       "visible": true,
+       "titulo": "Seeds Online",
+       "texto": "Aprende inglés desde cualquier lugar con clases en vivo.",
+       "foto": "",
+       "boton": "Más información",
+       "enlace": "https://wa.me/50489766542"
+      },
+      {
+       "visible": true,
+       "titulo": "Seeds Tech",
+       "eti": "Próximamente",
+       "texto": "Computación y robótica con docentes ingenieros bilingües.",
+       "foto": "",
+       "boton": "Más información",
+       "enlace": "https://wa.me/50489766542"
+      },
+      {
+       "visible": true,
+       "titulo": "Cursos vacacionales",
+       "texto": "Aprovecha las vacaciones para avanzar en inglés.",
+       "foto": "",
+       "boton": "Más información",
+       "enlace": "https://wa.me/50489766542"
+      }
+     ]
+    },
+    {
+     "id": "n5q2kva",
+     "tipo": "tarjetas",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "12 niveles de inglés con libros de Pearson.",
+     "titulo": "Niveles",
+     "columnas": "3",
+     "items": [
+      {
+       "visible": true,
+       "titulo": "Big English 1 al 6",
+       "eti": "Niños",
+       "texto": "Seis niveles de la serie Big English de Pearson. Cursos vacacionales de los niveles 1 al 3."
+      },
+      {
+       "visible": true,
+       "titulo": "Top Notch",
+       "eti": "Jóvenes y adultos",
+       "texto": "Fundamentals, 1, 2 y 3. Top Notch 1 también online y en vacaciones."
+      },
+      {
+       "visible": true,
+       "titulo": "Summit 1 y 2",
+       "eti": "Avanzado",
+       "texto": "Inglés avanzado para jóvenes que vienen de los niveles de Seeds y adultos bilingües."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "niveles",
+   "titulo": "Niveles",
+   "ruta": "niveles",
+   "enMenu": false,
+   "secciones": [
+    {
+     "id": "zi264q8",
+     "tipo": "tarjetas",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "12 niveles de inglés con libros de Pearson.",
+     "titulo": "Niveles",
+     "columnas": "3",
+     "items": [
+      {
+       "visible": true,
+       "titulo": "Big English 1 al 6",
+       "eti": "Niños",
+       "texto": "Seis niveles de la serie Big English de Pearson. Cursos vacacionales de los niveles 1 al 3."
+      },
+      {
+       "visible": true,
+       "titulo": "Top Notch",
+       "eti": "Jóvenes y adultos",
+       "texto": "Fundamentals, 1, 2 y 3. Top Notch 1 también online y en vacaciones."
+      },
+      {
+       "visible": true,
+       "titulo": "Summit 1 y 2",
+       "eti": "Avanzado",
+       "texto": "Inglés avanzado para jóvenes que vienen de los niveles de Seeds y adultos bilingües."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "docentes",
+   "titulo": "Docentes",
+   "ruta": "docentes",
+   "enMenu": true,
+   "secciones": [
+    {
+     "id": "kf9p4dy",
+     "tipo": "equipo",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Docentes con certificación Pearson.",
+     "titulo": "Nuestro equipo",
+     "items": [
+      {
+       "visible": true,
+       "nombre": "Mister Kerling Cantarero",
+       "cargo": "Fundador",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Ing. Yessany Lizeth Lemus",
+       "cargo": "Directora",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Ing. Nayeli Benitez",
+       "cargo": "Editora",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Lic. Mayling Lizeth Cantarero",
+       "cargo": "Pedagoga bilingüe",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Lic. Noemi Orellana",
+       "cargo": "Pedagoga bilingüe",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Miss Anny Reyes Andrade",
+       "cargo": "Docente de inglés",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Mr. Edgardo Lemus Cantarero",
+       "cargo": "Docente",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Miss Abby Tosta",
+       "cargo": "Docente de inglés",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Miss Angelica Tosta",
+       "cargo": "Asistente",
+       "foto": ""
+      },
+      {
+       "visible": true,
+       "nombre": "Miss Jeally Cantarero",
+       "cargo": "Docente de inglés",
+       "foto": ""
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "galeria",
+   "titulo": "Galería",
+   "ruta": "galeria",
+   "enMenu": true,
+   "secciones": [
+    {
+     "id": "2rau1sy",
+     "tipo": "galeria",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Momentos de nuestras clases y actividades.",
+     "titulo": "Galería",
+     "items": []
+    }
+   ]
+  },
+  {
+   "id": "preguntas",
+   "titulo": "Preguntas",
+   "ruta": "preguntas",
+   "enMenu": true,
+   "secciones": [
+    {
+     "id": "q6w6ate",
+     "tipo": "preguntas",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "",
+     "titulo": "Preguntas frecuentes",
+     "items": [
+      {
+       "visible": true,
+       "pregunta": "¿Desde qué edad pueden estudiar?",
+       "respuesta": "Desde los 4 años hasta adultos."
+      },
+      {
+       "visible": true,
+       "pregunta": "¿Tienen clases online?",
+       "respuesta": "Sí, Seeds Online ofrece Top Notch 1 para jóvenes y adultos."
+      },
+      {
+       "visible": true,
+       "pregunta": "¿Cómo me inscribo?",
+       "respuesta": "Escríbenos por WhatsApp al (+504) 8976-6542."
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "id": "contacto",
+   "titulo": "Contacto",
+   "ruta": "contacto",
+   "enMenu": true,
+   "secciones": [
+    {
+     "id": "c0e8evh",
+     "tipo": "contacto",
+     "visible": true,
+     "estilo": {
+      "fondo": "",
+      "texto": ""
+     },
+     "descripcion": "Estamos en Jesús de Otoro. Escríbenos y con gusto te atendemos.",
+     "titulo": "Visítanos",
+     "mapa": true
+    }
+   ]
+  }
+ ]
+}
+$sitio$::jsonb)
 on conflict (clave) do nothing;
 
 -- 5. ALUMNOS ACTIVOS PARA LA CIFRA AUTOMÁTICA -----------------
