@@ -1,0 +1,79 @@
+/* ════════════════════════════════════════════════════════════
+   PÁGINA WEB (.pw) — mismo armazón que las categorías: nav-pagina,
+   nav-tarjeta y relieve Soft UI de Inicio. Botones de 44px en teléfono.
+   ════════════════════════════════════════════════════════════ */
+.pw { font-family: var(--letra-texto); }
+.pw .nav-titulo { font-family: Manrope, var(--letra-titulo), sans-serif; font-weight: 700; }
+.pw-enc { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+.pw-enc-b { display: flex; gap: 8px; flex-wrap: wrap; }
+.pw-ver { flex-shrink: 0; }
+.pw-estado { font-size: 12px; color: var(--nv-suave); margin: 10px 0 0; }
+.pw-estado b { color: var(--nv-acento); font-weight: 600; }
+.pw .nav-tarjeta .nav-texto + .pw-estado { margin-top: 10px; }
+
+.pw-volver { display: inline-flex; align-items: center; gap: 6px; margin: 0 0 14px; border: none; background: var(--sf-fondo); box-shadow: 3px 3px 7px var(--sf-sombra), -3px -3px 7px var(--sf-luz); color: var(--nv-texto); border-radius: 10px; padding: 8px 14px; font: 600 13px Inter, var(--letra-texto); cursor: pointer; }
+.pw-volver:hover { color: var(--nv-acento); }
+.pw-volver:active { box-shadow: var(--sf-hundido); }
+
+/* Superficie de formulario: tarjeta con relieve, igual que nav-tarjeta */
+.pw-panel, .pw-item, .pw-hist { background: var(--sf-fondo); border-radius: 14px; box-shadow: var(--sf-relieve); padding: 18px 20px; }
+.pw-hist { margin-bottom: 16px; }
+.pw-hist-cab { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 8px; font-family: Manrope, sans-serif; color: var(--nv-titulo); }
+.pw-hist ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.pw-hist li { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 8px; box-shadow: var(--sf-hundido); font-size: 13px; color: var(--nv-texto); }
+.pw-hist li em { display: block; font-style: normal; font-size: 11.5px; color: var(--nv-suave); }
+
+.pw-form { display: grid; gap: 14px; }
+.pw-campo { display: grid; gap: 6px; min-width: 0; }
+.pw-lab { font: 600 13px Inter, var(--letra-texto); color: var(--nv-titulo); }
+.pw-input { width: 100%; box-sizing: border-box; padding: 11px 13px; border: 1px solid var(--nv-borde); border-radius: 8px; background: var(--nv-sup); color: var(--nv-titulo); font: 400 14px Inter, var(--letra-texto); resize: vertical; }
+.pw-input:focus { outline: none; border-color: #D9641E; box-shadow: 0 0 0 3px rgba(217, 100, 30, .14); }
+.pw-num { max-width: 160px; }
+.pw-si { display: flex; gap: 10px; align-items: flex-start; font: 600 13px Inter, var(--letra-texto); color: var(--nv-titulo); cursor: pointer; line-height: 1.4; }
+.pw-si input { accent-color: #D9641E; width: 18px; height: 18px; margin: 0; flex-shrink: 0; }
+.pw-pct { display: flex; gap: 14px; align-items: center; }
+.pw-pct input { flex: 1; accent-color: #D9641E; }
+.pw-pct b { font: 600 16px "IBM Plex Mono", monospace; color: var(--nv-titulo); min-width: 48px; text-align: right; }
+
+.pw-foto { display: flex; gap: 14px; align-items: center; flex-wrap: wrap; }
+.pw-foto-v { width: 120px; height: 84px; border-radius: 10px; overflow: hidden; display: grid; place-items: center; box-shadow: var(--sf-hundido); color: var(--nv-suave); flex-shrink: 0; }
+.pw-foto-v img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.pw-foto-b { display: flex; gap: 8px; flex-wrap: wrap; }
+.pw-foto-b label { cursor: pointer; }
+
+/* Elementos de una lista (avisos, docentes, galería…) */
+.pw-items { display: grid; gap: 14px; }
+.pw-item { padding: 12px 14px; transition: box-shadow .2s ease; }
+.pw-item.abierto { box-shadow: var(--sf-relieve-alto); }
+.pw-item.abierto .pw-form { margin-top: 14px; padding: 14px 4px 4px; border-top: 1px solid var(--nv-borde); }
+.pw-item.oculto .pw-item-n { opacity: .55; }
+.pw-item-cab { display: flex; align-items: center; gap: 10px; }
+.pw-item-t { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: none; border: none; padding: 4px 0; cursor: pointer; text-align: left; font: 600 14.5px Manrope, var(--letra-titulo), sans-serif; color: var(--nv-titulo); }
+.pw-item-t img, .pw-mini { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; flex-shrink: 0; }
+.pw-mini { display: grid; place-items: center; box-shadow: var(--sf-hundido); color: var(--nv-suave); }
+.pw-item-n { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pw-item-n em, .pw-item-n small { font-style: normal; font-weight: 400; color: var(--nv-suave); }
+.pw-item-acc { display: flex; gap: 6px; flex-shrink: 0; }
+.pw-item-acc button { width: 36px; height: 36px; display: grid; place-items: center; border: none; border-radius: 10px; background: var(--sf-fondo); box-shadow: 3px 3px 7px var(--sf-sombra), -3px -3px 7px var(--sf-luz); color: var(--nv-texto); cursor: pointer; }
+.pw-item-acc button:hover:not(:disabled) { color: var(--nv-acento); }
+.pw-item-acc button:active:not(:disabled) { box-shadow: var(--sf-hundido); }
+.pw-item-acc button:disabled { opacity: .35; cursor: default; }
+.pw-item-acc button.rojo:hover { color: var(--nv-mal); }
+
+/* Barra de guardar: queda pegada abajo mientras se edita */
+.pw-guardar { position: sticky; bottom: 0; display: flex; justify-content: flex-end; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 18px; padding: 12px 0 2px; background: var(--sf-fondo); z-index: 2; }
+.pw-aviso { font: 600 12.5px Inter, sans-serif; color: var(--nv-acento); margin-right: auto; }
+.pw-guardar .dm-btn:disabled { opacity: .5; cursor: default; }
+
+@media (max-width: 768px) {
+  .pw.nav-pagina { padding: 16px; border-radius: 14px; }
+  .pw .dm-btn, .pw-volver, .pw-input { min-height: 44px; }
+  .pw-item-acc button { width: 44px; height: 44px; }
+  .pw-item-cab { flex-wrap: wrap; }
+  .pw-item-acc { width: 100%; justify-content: flex-end; }
+  .pw-enc-b, .pw-ver { width: 100%; }
+  .pw-enc-b .dm-btn, .pw-ver { flex: 1; justify-content: center; }
+  .pw-guardar .dm-btn { flex: 1; justify-content: center; }
+  .pw-aviso { width: 100%; }
+  .pw-num { max-width: none; }
+}
