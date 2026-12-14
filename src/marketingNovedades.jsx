@@ -14,8 +14,9 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "./supabaseClient";
 import { AJUSTES_BASE, DIAS_ENCUESTA_GENERAL } from "./marketingAvisos";
-import { UserPlus, UserMinus, Smile, Send, CheckCircle2, Megaphone, PhoneCall, Heart, ChevronDown } from "lucide-react";
+import { UserPlus, UserMinus, Smile, Send, CheckCircle2, Megaphone, PhoneCall, Heart, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { PREGUNTAS_BASE } from "./marketing";
+import { MOTIVOS } from "./desercion";
 
 const VOLVERIA = { si: "Sí", tal_vez: "Tal vez", no: "No" };
 export const DIAS_ATRASO = 2; // días para que un pendiente cuente como atrasado
@@ -100,9 +101,9 @@ export function useNovedades(data) {
         const p = a && pad[a.padre_id];
         const det = { id: "s" + x.id, encuesta: "Encuesta de salida", clase: "salida", quien: p?.nombre || `Padre de ${n}`, de: `${n}${sec(x.seccion_id || a?.seccion_id) ? " · " + sec(x.seccion_id || a?.seccion_id) : ""}`, f: x.respondida_en,
           filas: [
-            { q: `¿Por qué ${n.split(" ")[0]} dejó las clases?`, tipo: "opcion", v: x.motivo },
+            { q: `¿Por qué ${n.split(" ")[0]} dejó las clases?`, tipo: "opcion", opciones: MOTIVOS, v: x.motivo },
             { q: "¿Qué tan contento estaba con las clases?", tipo: "estrellas", v: x.satisfaccion },
-            { q: "¿Lo volvería a inscribir más adelante?", tipo: "opcion", v: VOLVERIA[x.volveria] },
+            { q: "¿Lo volvería a inscribir más adelante?", tipo: "opcion", opciones: Object.values(VOLVERIA), v: VOLVERIA[x.volveria] },
             { q: "¿Algo más que nos quiera contar?", tipo: "abierta", v: x.comentario },
           ] };
         hechos.push({ f: x.respondida_en, tipo: "respuesta", icon: CheckCircle2, det, txt: <>El padre de <b>{n}</b> respondió la encuesta de salida{x.motivo ? <>: «{x.motivo}»</> : ""}</> });
@@ -119,7 +120,7 @@ export function useNovedades(data) {
         const pregs = Array.isArray(c?.preguntas) && c.preguntas.length ? c.preguntas : PREGUNTAS_BASE;
         const det = { id: "f" + x.id, encuesta: `Satisfacción${c?.nombre ? " · " + c.nombre : ""}`, clase: "satisfaccion", anon,
           quien: anon ? "Familia (encuesta anónima)" : pad[x.padre_id]?.nombre || "Familia", de: anon ? "" : [x.alumnos, x.secciones].filter(Boolean).join(" · "), f: x.respondida_en,
-          filas: pregs.map((p) => ({ q: p.texto, tipo: p.tipo, v: x.respuestas?.[p.id] })) };
+          filas: pregs.map((p) => ({ q: p.texto, tipo: p.tipo, opciones: p.opciones, v: x.respuestas?.[p.id] })) };
         hechos.push({ f: x.respondida_en, tipo: "respuesta", icon: Heart, det, txt: anon ? <>Una familia respondió la encuesta de satisfacción <i>(anónima)</i></> : <><b>{n}</b> respondió la encuesta de satisfacción</> });
       }
     });
@@ -141,38 +142,81 @@ export function useNovedades(data) {
   return { listo: d !== null, falta: d === false, calc, cargar };
 }
 
-// ── Lo que contestó un padre (pregunta por pregunta) ──
-function Valor({ tipo, v }) {
-  if (v === undefined || v === null || v === "") return <span className="mk-r-nada">Sin responder</span>;
-  if (tipo === "estrellas") { const k = Math.max(0, Math.min(5, Number(v) || 0)); return <span className="mk-r-est"><span aria-hidden="true">{"★".repeat(k)}<i>{"★".repeat(5 - k)}</i></span> <b>{k}</b> de 5</span>; }
-  if (tipo === "nps") { const k = Number(v); return <span className={"mk-r-nps " + (k >= 9 ? "pro" : k >= 7 ? "pas" : "det")}><b>{k}</b> de 10</span>; }
-  if (tipo === "opcion") return <span className="mk-r-op">{String(v)}</span>;
-  return <span className="mk-r-txt">«{String(v)}»</span>;
-}
-export function RespuestaPadre({ det, abierta, onToggle, soloCuerpo }) {
-  const contestadas = det.filas.filter((r) => r.v !== undefined && r.v !== null && r.v !== "").length;
+// ── Lo que contestó un padre, como la vista «Individual» de Google Forms ──
+// Cada pregunta va en su tarjeta con todas sus opciones y la elegida marcada.
+const vacio = (v) => v === undefined || v === null || v === "";
+function Escala({ desde, hasta, v, bajo, alto }) {
+  const sel = vacio(v) ? null : Number(v);
+  const nums = []; for (let k = desde; k <= hasta; k++) nums.push(k);
   return (
-    <div className={"mk-r " + det.clase + (abierta ? " abierta" : "") + (soloCuerpo ? " solo" : "")}>
-      {!soloCuerpo && <button className="mk-r-cab" onClick={onToggle} aria-expanded={abierta}>
-        <div className="mk-r-quien">
-          <b>{det.quien}</b>
-          {det.de && <span>{det.de}</span>}
-        </div>
-        <span className={"mk-r-tipo " + det.clase}>{det.encuesta}</span>
-        <time>{cuando(det.f)}</time>
-        <ChevronDown size={18} className="mk-r-flecha" />
-      </button>}
-      {abierta && (
-        <div className="mk-r-cuerpo">
-          <ol>
-            {det.filas.map((r, i) => (
-              <li key={i}><span className="mk-r-q"><em>{i + 1}</em>{r.q}</span><Valor tipo={r.tipo} v={r.v} /></li>
-            ))}
-          </ol>
-          <small>Respondió {contestadas} de {det.filas.length} preguntas · {new Date(ms(det.f)).toLocaleString("es-HN", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}</small>
+    <div className="mk-gf-escala">
+      {bajo && <span className="mk-gf-extremo">{bajo}</span>}
+      <div className="mk-gf-nums">
+        {nums.map((k) => (
+          <label key={k} className={k === sel ? "sel" : ""}><span>{k}</span><i aria-hidden="true" /></label>
+        ))}
+      </div>
+      {alto && <span className="mk-gf-extremo">{alto}</span>}
+    </div>
+  );
+}
+function RespuestaPregunta({ r }) {
+  if (r.tipo === "estrellas") return <Escala desde={1} hasta={5} v={r.v} bajo="Muy poco" alto="Mucho" />;
+  if (r.tipo === "nps") return <Escala desde={0} hasta={10} v={r.v} bajo="Nada probable" alto="Muy probable" />;
+  if (r.tipo === "opcion") {
+    const ops = r.opciones?.length ? [...r.opciones] : [];
+    if (!vacio(r.v) && !ops.includes(r.v)) ops.push(String(r.v)); // «Otro» u opción que ya no existe
+    if (!ops.length) return <div className="mk-gf-texto">{String(r.v)}</div>;
+    return (
+      <div className="mk-gf-ops">
+        {ops.map((o) => <div key={o} className={"mk-gf-op" + (o === r.v ? " sel" : "")}><i aria-hidden="true" /><span>{o}</span></div>)}
+      </div>
+    );
+  }
+  return <div className="mk-gf-texto">{vacio(r.v) ? "" : String(r.v)}</div>;
+}
+export function FormularioRespuesta({ det, cabecera = true }) {
+  const contestadas = det.filas.filter((r) => !vacio(r.v)).length;
+  return (
+    <div className={"mk-gf " + det.clase}>
+      {cabecera && (
+        <div className="mk-gf-cab">
+          <span className={"mk-r-tipo " + det.clase}>{det.encuesta}</span>
+          <h4>{det.quien}</h4>
+          {det.de && <p>{det.de}</p>}
+          <small>Respondió el {new Date(ms(det.f)).toLocaleString("es-HN", { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })} · {contestadas} de {det.filas.length} preguntas contestadas</small>
         </div>
       )}
+      {det.filas.map((r, i) => (
+        <div key={i} className={"mk-gf-preg" + (vacio(r.v) ? " vacia" : "")}>
+          <div className="mk-gf-q"><em>{i + 1}.</em> {r.q}</div>
+          <RespuestaPregunta r={r} />
+          {vacio(r.v) && <div className="mk-gf-sin">No contestó esta pregunta</div>}
+        </div>
+      ))}
     </div>
+  );
+}
+
+// Las respuestas de la semana, una a la vez con flechas (como Google Forms)
+function RespuestasSemana({ lista }) {
+  const [i, setI] = useState(0);
+  if (!lista.length) return <div className="mk-nov-lista"><div className="mk-nov-vacio">Ningún padre ha respondido en los últimos 7 días.</div></div>;
+  const k = Math.min(i, lista.length - 1);
+  return (
+    <>
+      <div className="mk-gf-nav">
+        <select value={k} onChange={(e) => setI(Number(e.target.value))} aria-label="Elegir respuesta">
+          {lista.map((r, j) => <option key={r.id} value={j}>{r.quien} · {cuando(r.f)}</option>)}
+        </select>
+        <div className="mk-gf-pag">
+          <button onClick={() => setI(k - 1)} disabled={k === 0} aria-label="Respuesta anterior"><ChevronLeft size={18} /></button>
+          <span><b>{k + 1}</b> de {lista.length}</span>
+          <button onClick={() => setI(k + 1)} disabled={k === lista.length - 1} aria-label="Respuesta siguiente"><ChevronRight size={18} /></button>
+        </div>
+      </div>
+      <FormularioRespuesta det={lista[k]} />
+    </>
   );
 }
 
@@ -209,19 +253,9 @@ export function Novedades({ data, nov: novExt }) {
 
       {verResp && (
         <div className="mk-r-panel">
-          <div className="mk-r-panel-cab">
-            <h3 className="mk-nov-h">Lo que contestaron esta semana</h3>
-            {respuestasSemana.length > 0 && (
-              <button className="dm-btn sec chico" onClick={() => {
-                const todas = respuestasSemana.every((r) => abiertas[r.id]);
-                setAbiertas(Object.fromEntries(respuestasSemana.map((r) => [r.id, !todas])));
-              }}>{respuestasSemana.every((r) => abiertas[r.id]) ? "Cerrar todas" : "Abrir todas"}</button>
-            )}
-          </div>
-          {respuestasSemana.length === 0
-            ? <div className="mk-nov-lista"><div className="mk-nov-vacio">Ningún padre ha respondido en los últimos 7 días.</div></div>
-            : respuestasSemana.map((r) => <RespuestaPadre key={r.id} det={r} abierta={!!abiertas[r.id]} onToggle={() => toggle(r.id)} />)}
-          <p className="mk-r-nota">Toque cada familia para ver sus respuestas. Las respuestas más viejas se ven en «Lo que hizo {quien}» → Respuestas.</p>
+          <h3 className="mk-nov-h">Lo que contestaron esta semana</h3>
+          <RespuestasSemana lista={respuestasSemana} />
+          <p className="mk-r-nota">Use las flechas o la lista para pasar de una familia a otra. Las respuestas más viejas se ven en «Lo que hizo {quien}» → Respuestas.</p>
         </div>
       )}
 
@@ -279,7 +313,7 @@ export function Novedades({ data, nov: novExt }) {
                   <div className="mk-nov-txt">{h.txt} <span className="mk-nov-ver">{ab ? "Ocultar" : "Ver respuestas"}</span></div>
                   <time>{cuando(h.f)}</time>
                 </button>
-                {ab && <div className="mk-nov-h-det"><RespuestaPadre det={h.det} abierta soloCuerpo /></div>}
+                {ab && <div className="mk-nov-h-det"><FormularioRespuesta det={h.det} cabecera={false} /></div>}
               </div>
             );
           }
