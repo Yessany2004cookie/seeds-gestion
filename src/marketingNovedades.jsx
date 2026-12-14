@@ -14,8 +14,10 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "./supabaseClient";
 import { AJUSTES_BASE, DIAS_ENCUESTA_GENERAL } from "./marketingAvisos";
-import { UserPlus, UserMinus, Smile, Send, CheckCircle2, Megaphone, PhoneCall, Heart } from "lucide-react";
+import { UserPlus, UserMinus, Smile, Send, CheckCircle2, Megaphone, PhoneCall, Heart, ChevronDown } from "lucide-react";
+import { PREGUNTAS_BASE } from "./marketing";
 
+const VOLVERIA = { si: "Sí", tal_vez: "Tal vez", no: "No" };
 export const DIAS_ATRASO = 2; // días para que un pendiente cuente como atrasado
 const DIA = 86400000;
 const ms = (f) => (f ? new Date(String(f).length === 10 ? f + "T12:00:00" : f).getTime() : 0);
@@ -36,9 +38,9 @@ export function useNovedades(data) {
     const [b, a, e, c, r, p] = await Promise.all([
       supabase.from("bienvenidas").select("*"),
       supabase.from("marketing_ajustes").select("datos").eq("id", 1).maybeSingle(),
-      supabase.from("encuestas_desercion").select("id,alumno_id,seccion_id,fecha_baja,enviada_en,respondida_en,motivo,created_at"),
-      supabase.from("satisfaccion_campanas").select("id,nombre,cerrada,created_at").order("created_at", { ascending: false }),
-      supabase.from("satisfaccion_respuestas").select("id,campana_id,padre_id,alumnos,enviada_en,respondida_en,created_at"),
+      supabase.from("encuestas_desercion").select("id,alumno_id,seccion_id,fecha_baja,enviada_en,respondida_en,motivo,satisfaccion,volveria,comentario,created_at"),
+      supabase.from("satisfaccion_campanas").select("id,nombre,cerrada,anonima,preguntas,created_at").order("created_at", { ascending: false }),
+      supabase.from("satisfaccion_respuestas").select("id,campana_id,padre_id,alumnos,secciones,enviada_en,respondida_en,respuestas,created_at"),
       supabase.from("perfiles").select("maestro_id,rol").eq("rol", "marketing"),
     ]);
     if (b.error || e.error || c.error || r.error) { setD(false); return; }
@@ -93,13 +95,33 @@ export function useNovedades(data) {
     d.bajas.forEach((x) => {
       const n = al[x.alumno_id]?.nombre || "un alumno";
       if (x.enviada_en) hechos.push({ f: x.enviada_en, tipo: "bajas", icon: Send, txt: <>Envió la encuesta de salida al padre de <b>{n}</b></> });
-      if (x.respondida_en) hechos.push({ f: x.respondida_en, tipo: "respuesta", icon: CheckCircle2, txt: <>El padre de <b>{n}</b> respondió la encuesta de salida{x.motivo ? <>: «{x.motivo}»</> : ""}</> });
+      if (x.respondida_en) {
+        const a = al[x.alumno_id];
+        const p = a && pad[a.padre_id];
+        const det = { id: "s" + x.id, encuesta: "Encuesta de salida", clase: "salida", quien: p?.nombre || `Padre de ${n}`, de: `${n}${sec(x.seccion_id || a?.seccion_id) ? " · " + sec(x.seccion_id || a?.seccion_id) : ""}`, f: x.respondida_en,
+          filas: [
+            { q: `¿Por qué ${n.split(" ")[0]} dejó las clases?`, tipo: "opcion", v: x.motivo },
+            { q: "¿Qué tan contento estaba con las clases?", tipo: "estrellas", v: x.satisfaccion },
+            { q: "¿Lo volvería a inscribir más adelante?", tipo: "opcion", v: VOLVERIA[x.volveria] },
+            { q: "¿Algo más que nos quiera contar?", tipo: "abierta", v: x.comentario },
+          ] };
+        hechos.push({ f: x.respondida_en, tipo: "respuesta", icon: CheckCircle2, det, txt: <>El padre de <b>{n}</b> respondió la encuesta de salida{x.motivo ? <>: «{x.motivo}»</> : ""}</> });
+      }
     });
     d.campanas.forEach((x) => hechos.push({ f: x.created_at, tipo: "satisfaccion", icon: Megaphone, txt: <>Creó la encuesta de satisfacción <b>{x.nombre}</b></> }));
+    const camp = Object.fromEntries(d.campanas.map((c) => [c.id, c]));
     d.respuestas.forEach((x) => {
       const n = pad[x.padre_id]?.nombre || "una familia";
       if (x.enviada_en) hechos.push({ f: x.enviada_en, tipo: "satisfaccion", icon: Send, txt: <>Envió la encuesta de satisfacción a <b>{n}</b>{x.alumnos ? ` (${x.alumnos})` : ""}</> });
-      if (x.respondida_en) hechos.push({ f: x.respondida_en, tipo: "respuesta", icon: Heart, txt: <><b>{n}</b> respondió la encuesta de satisfacción</> });
+      if (x.respondida_en) {
+        const c = camp[x.campana_id];
+        const anon = !!c?.anonima; // en una encuesta anónima no se muestra quién contestó
+        const pregs = Array.isArray(c?.preguntas) && c.preguntas.length ? c.preguntas : PREGUNTAS_BASE;
+        const det = { id: "f" + x.id, encuesta: `Satisfacción${c?.nombre ? " · " + c.nombre : ""}`, clase: "satisfaccion", anon,
+          quien: anon ? "Familia (encuesta anónima)" : pad[x.padre_id]?.nombre || "Familia", de: anon ? "" : [x.alumnos, x.secciones].filter(Boolean).join(" · "), f: x.respondida_en,
+          filas: pregs.map((p) => ({ q: p.texto, tipo: p.tipo, v: x.respuestas?.[p.id] })) };
+        hechos.push({ f: x.respondida_en, tipo: "respuesta", icon: Heart, det, txt: anon ? <>Una familia respondió la encuesta de satisfacción <i>(anónima)</i></> : <><b>{n}</b> respondió la encuesta de satisfacción</> });
+      }
     });
     hechos.sort((a, b) => ms(b.f) - ms(a.f));
 
@@ -112,10 +134,46 @@ export function useNovedades(data) {
       atrasados: pendientes.reduce((s, p) => s + p.atrasados, 0),
     };
     const ultimoHecho = hechos.find((h) => h.tipo !== "respuesta") || null;
-    return { quien, pendientes, hechos, resumen, ultimoHecho };
+    const respuestasSemana = semana.filter((h) => h.tipo === "respuesta" && h.det).map((h) => h.det);
+    return { quien, pendientes, hechos, resumen, ultimoHecho, respuestasSemana };
   }, [d, data]);
 
   return { listo: d !== null, falta: d === false, calc, cargar };
+}
+
+// ── Lo que contestó un padre (pregunta por pregunta) ──
+function Valor({ tipo, v }) {
+  if (v === undefined || v === null || v === "") return <span className="mk-r-nada">Sin responder</span>;
+  if (tipo === "estrellas") { const k = Math.max(0, Math.min(5, Number(v) || 0)); return <span className="mk-r-est"><span aria-hidden="true">{"★".repeat(k)}<i>{"★".repeat(5 - k)}</i></span> <b>{k}</b> de 5</span>; }
+  if (tipo === "nps") { const k = Number(v); return <span className={"mk-r-nps " + (k >= 9 ? "pro" : k >= 7 ? "pas" : "det")}><b>{k}</b> de 10</span>; }
+  if (tipo === "opcion") return <span className="mk-r-op">{String(v)}</span>;
+  return <span className="mk-r-txt">«{String(v)}»</span>;
+}
+export function RespuestaPadre({ det, abierta, onToggle, soloCuerpo }) {
+  const contestadas = det.filas.filter((r) => r.v !== undefined && r.v !== null && r.v !== "").length;
+  return (
+    <div className={"mk-r " + det.clase + (abierta ? " abierta" : "") + (soloCuerpo ? " solo" : "")}>
+      {!soloCuerpo && <button className="mk-r-cab" onClick={onToggle} aria-expanded={abierta}>
+        <div className="mk-r-quien">
+          <b>{det.quien}</b>
+          {det.de && <span>{det.de}</span>}
+        </div>
+        <span className={"mk-r-tipo " + det.clase}>{det.encuesta}</span>
+        <time>{cuando(det.f)}</time>
+        <ChevronDown size={18} className="mk-r-flecha" />
+      </button>}
+      {abierta && (
+        <div className="mk-r-cuerpo">
+          <ol>
+            {det.filas.map((r, i) => (
+              <li key={i}><span className="mk-r-q"><em>{i + 1}</em>{r.q}</span><Valor tipo={r.tipo} v={r.v} /></li>
+            ))}
+          </ol>
+          <small>Respondió {contestadas} de {det.filas.length} preguntas · {new Date(ms(det.f)).toLocaleString("es-HN", { day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}</small>
+        </div>
+      )}
+    </div>
+  );
 }
 
 // ── Pestaña Novedades (dentro de Marketing relacional, solo administración) ──
@@ -124,15 +182,18 @@ export function Novedades({ data, nov: novExt }) {
   const nov = novExt || propio;
   const [rango, setRango] = useState(7);
   const [tipo, setTipo] = useState("todo");
+  const [verResp, setVerResp] = useState(false);
+  const [abiertas, setAbiertas] = useState({});
+  const toggle = (id) => setAbiertas((a) => ({ ...a, [id]: !a[id] }));
   if (!nov.listo) return <div className="mk-nov-vacio">Cargando novedades…</div>;
   if (nov.falta) return <div className="rm dm"><div className="rm-cuerpo"><div className="rm-frase ambar">Falta activar Marketing relacional en la base de datos.</div></div></div>;
-  const { quien, pendientes, hechos, resumen, ultimoHecho } = nov.calc;
+  const { quien, pendientes, hechos, resumen, ultimoHecho, respuestasSemana } = nov.calc;
   const visibles = hechos.filter((h) => diasDesde(h.f) < rango && (tipo === "todo" || h.tipo === tipo));
   const kpis = [
     { l: "Atrasados", v: resumen.atrasados, c: resumen.atrasados ? "rojo" : "verde", s: `más de ${DIAS_ATRASO} días sin hacer` },
     { l: "Pendientes", v: resumen.pendientes, c: resumen.pendientes ? "ambar" : "verde", s: "por hacer" },
     { l: "Enviadas esta semana", v: resumen.bienvenidas + resumen.enviadas, c: "azul", s: `${resumen.bienvenidas} ${resumen.bienvenidas === 1 ? "bienvenida" : "bienvenidas"} · ${resumen.enviadas} ${resumen.enviadas === 1 ? "encuesta" : "encuestas"}` },
-    { l: "Respuestas esta semana", v: resumen.respuestas, c: "verde", s: "de padres y familias" },
+    { l: "Respuestas esta semana", v: resumen.respuestas, c: "verde", s: verResp ? "ocultar respuestas" : "toque para ver qué contestaron", click: () => setVerResp(!verResp), on: verResp },
   ];
   return (
     <div className="mk-nov">
@@ -141,8 +202,28 @@ export function Novedades({ data, nov: novExt }) {
         <span>{ultimoHecho ? <>Último movimiento: {cuando(ultimoHecho.f)}.</> : "Todavía no hay movimientos."} Se cuenta como atrasado lo que lleva más de {DIAS_ATRASO} días sin hacerse.</span>
       </div>
       <div className="mk-nov-kpis">
-        {kpis.map((k) => <div key={k.l} className={"mk-nov-kpi " + k.c}><span>{k.l}</span><b>{k.v}</b><small>{k.s}</small></div>)}
+        {kpis.map((k) => k.click
+          ? <button key={k.l} className={"mk-nov-kpi toca " + k.c + (k.on ? " on" : "")} onClick={k.click} aria-expanded={k.on}><span>{k.l}</span><b>{k.v}</b><small>{k.s} <ChevronDown size={14} /></small></button>
+          : <div key={k.l} className={"mk-nov-kpi " + k.c}><span>{k.l}</span><b>{k.v}</b><small>{k.s}</small></div>)}
       </div>
+
+      {verResp && (
+        <div className="mk-r-panel">
+          <div className="mk-r-panel-cab">
+            <h3 className="mk-nov-h">Lo que contestaron esta semana</h3>
+            {respuestasSemana.length > 0 && (
+              <button className="dm-btn sec chico" onClick={() => {
+                const todas = respuestasSemana.every((r) => abiertas[r.id]);
+                setAbiertas(Object.fromEntries(respuestasSemana.map((r) => [r.id, !todas])));
+              }}>{respuestasSemana.every((r) => abiertas[r.id]) ? "Cerrar todas" : "Abrir todas"}</button>
+            )}
+          </div>
+          {respuestasSemana.length === 0
+            ? <div className="mk-nov-lista"><div className="mk-nov-vacio">Ningún padre ha respondido en los últimos 7 días.</div></div>
+            : respuestasSemana.map((r) => <RespuestaPadre key={r.id} det={r} abierta={!!abiertas[r.id]} onToggle={() => toggle(r.id)} />)}
+          <p className="mk-r-nota">Toque cada familia para ver sus respuestas. Las respuestas más viejas se ven en «Lo que hizo {quien}» → Respuestas.</p>
+        </div>
+      )}
 
       <h3 className="mk-nov-h">Pendientes de {quien}</h3>
       <div className="mk-nov-pend">
@@ -188,6 +269,20 @@ export function Novedades({ data, nov: novExt }) {
         {visibles.length === 0 && <div className="mk-nov-vacio">No hay movimientos en este periodo.</div>}
         {visibles.slice(0, 80).map((h, i) => {
           const I = h.icon;
+          if (h.det) {
+            const kk = "h" + h.det.id; // independiente del panel de arriba
+            const ab = !!abiertas[kk];
+            return (
+              <div key={i} className="mk-nov-h-con">
+                <button className={"mk-nov-h-i toca " + h.tipo} onClick={() => toggle(kk)} aria-expanded={ab}>
+                  <div className="mk-nov-ico"><I size={16} /></div>
+                  <div className="mk-nov-txt">{h.txt} <span className="mk-nov-ver">{ab ? "Ocultar" : "Ver respuestas"}</span></div>
+                  <time>{cuando(h.f)}</time>
+                </button>
+                {ab && <div className="mk-nov-h-det"><RespuestaPadre det={h.det} abierta soloCuerpo /></div>}
+              </div>
+            );
+          }
           return (
             <div key={i} className={"mk-nov-h-i " + h.tipo}>
               <div className="mk-nov-ico"><I size={16} /></div>
