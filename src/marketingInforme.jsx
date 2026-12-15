@@ -18,10 +18,11 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { supabase } from "./supabaseClient";
 import { BarraDescargas } from "./documentoFormal";
-import { AlertTriangle, ThumbsUp, Lightbulb, Users, GraduationCap, UserMinus, ClipboardList, Save } from "lucide-react";
+import { AlertTriangle, ThumbsUp, Lightbulb, Users, GraduationCap, UserMinus, ClipboardList, Save, Sparkles, BarChart3 } from "lucide-react";
 import "./resumenMes.css";
 import "./desercion.css";
 import "./marketing.css";
+import "./alertasFinanzas.css";
 import "./marketingInforme.css";
 
 // ── Reglas ──
@@ -142,6 +143,7 @@ function useInforme(data) {
   const [bajas, setBajas] = useState([]);
   const [maestros, setMaestros] = useState(data.maestros || []);
   const [notas, setNotas] = useState(null); // null = falta activar la tabla
+  const [ia, setIa] = useState(undefined); // undefined = cargando, null = sin análisis, false = falta la tabla
   useEffect(() => {
     (async () => {
       const [c, b, m] = await Promise.all([
@@ -164,8 +166,14 @@ function useInforme(data) {
     if (!sel) return;
     supabase.from("satisfaccion_respuestas").select("*").eq("campana_id", sel).then(({ data: f }) => setFilas(f || []));
     cargarNotas();
-  }, [sel, cargarNotas]);
-  return { campanas, sel, setSel, filas, bajas, maestros, notas, cargarNotas };
+    cargarIa();
+  }, [sel, cargarNotas]); // eslint-disable-line react-hooks/exhaustive-deps
+  const cargarIa = useCallback(async () => {
+    if (!sel) return;
+    const { data: r, error } = await supabase.from("informe_encuestas_ia").select("*").eq("campana_id", sel).maybeSingle();
+    setIa(error ? false : r || null);
+  }, [sel]);
+  return { campanas, sel, setSel, filas, bajas, maestros, notas, cargarNotas, ia, setIa, cargarIa };
 }
 
 // Secciones de cada familia: por sus hijos (activos primero); si no, por el
@@ -202,7 +210,7 @@ function armar(data, camp, filas, maestros) {
     const ids = secDe.get(d.fila.id);
     return { familia: familia(d.fila), alumnos: camp?.anonima ? "" : d.fila.alumnos || "", secciones: ids.map(nomSec).join(", ") || "Sin sección", maestras: [...new Set(ids.flatMap(maestrasDe))].join(", "), respuesta: d.respuesta, general: d.fila.respuestas?.general ?? "", mejorar: [d.fila.respuestas?.mejorar, d.fila.respuestas?.comentario].filter(esTexto).join(" · ") };
   });
-  return { pregs, escuela, secciones, porMaestra, desertores, nomSec };
+  return { pregs, escuela, secciones, porMaestra, desertores, nomSec, secDe, maestrasDe, familia };
 }
 
 function resumenBajas(bajas, data, nomSec) {
@@ -215,8 +223,133 @@ function resumenBajas(bajas, data, nomSec) {
   })).sort((a, b) => a.seccion.localeCompare(b.seccion));
 }
 
+// ── Análisis con IA ──
+// Arma los datos para la IA SIN nombres: cada familia que respondió va como
+// F1, F2… (familias = código → id de la respuesta, para volver a poner el nombre).
+export function datosParaIA(camp, filas, bajas, data, r) {
+  const pregs = camp.preguntas || [];
+  const resp = filas.filter((f) => f.respondida_en && f.respuestas).sort((a, b) => String(a.respondida_en).localeCompare(String(b.respondida_en)));
+  const familias = {};
+  const al = Object.fromEntries(data.alumnos.map((a) => [a.id, a]));
+  const respuestas = resp.map((f, i) => {
+    const codigo = "F" + (i + 1); familias[codigo] = f.id;
+    const ids = r.secDe.get(f.id) || [];
+    const contesto = {};
+    pregs.forEach((p) => {
+      const v = f.respuestas?.[p.id];
+      if (v === undefined || v === null || v === "") return;
+      contesto[p.tipo === "estrellas" ? `${nombreAsp(p)} (1 a 5 estrellas)` : p.tipo === "nps" ? "¿Recomendaría la escuela? (0 a 10)" : p.texto] = v;
+    });
+    return { familia: codigo, secciones: ids.map(r.nomSec), maestras: [...new Set(ids.flatMap(r.maestrasDe))], respuestas: contesto };
+  });
+  const secciones = r.secciones.map((g) => ({ seccion: g.nombre, maestras: g.maestras, familias_con_encuesta: g.a.total, respondieron: g.a.n }));
+  const salidas = bajas.filter((b) => b.respondida_en).map((b) => ({ seccion: r.nomSec(b.seccion_id || al[b.alumno_id]?.seccion_id || "_"), motivo: b.motivo || "", satisfaccion_1a5: b.satisfaccion, volveria: VOLVERIA[b.volveria] || "", comentario: b.comentario || "" }));
+  return {
+    familias,
+    datos: { encuesta: camp.nombre, total_familias: filas.length, respondieron: resp.length, secciones, respuestas, encuestas_de_salida_de_alumnos_dados_de_baja: salidas },
+  };
+}
+
+const NIVEL = { urgente: ["rojo", "Urgente"], atencion: ["ambar", "Atención"] };
+
+function AnalisisIA({ camp, filas, bajas, data, r, ia, setIa, showToast }) {
+  const [cargando, setCargando] = useState(false);
+  const nResp = filas.filter((f) => f.respondida_en).length;
+  const filaPorCodigo = (c) => filas.find((f) => f.id === ia?.familias?.[c]);
+  const nombre = (c) => { const f = filaPorCodigo(c); return f ? r.familia(f) : c; };
+  const conNombres = (t) => String(t || "").replace(/\bF(\d+)\b/g, (m) => nombre(m));
+
+  const analizar = async () => {
+    if (cargando) return;
+    if (!nResp) { showToast("Todavía no hay respuestas para analizar", "error"); return; }
+    setCargando(true);
+    try {
+      const { familias, datos } = datosParaIA(camp, filas, bajas, data, r);
+      const { data: ses } = await supabase.auth.getSession();
+      const resp = await fetch("/api/analisis-encuestas", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${ses?.session?.access_token || ""}` }, body: JSON.stringify({ datos }) });
+      let j = null; try { j = await resp.json(); } catch (e) { /* sin cuerpo */ }
+      if (!resp.ok || !j?.resultado) throw new Error(j?.error || (resp.status === 404 ? "El análisis con IA todavía no está publicado." : "No se pudo hacer el análisis."));
+      const { data: u } = await supabase.auth.getUser();
+      const fila = { campana_id: camp.id, resultado: j.resultado, familias, n_respuestas: nResp, modelo: j.modelo || null, generado_por: u?.user?.email || null, generado_en: new Date().toISOString() };
+      if (ia !== false) {
+        const { error } = await supabase.from("informe_encuestas_ia").upsert(fila);
+        if (error) showToast("El análisis salió, pero no se pudo guardar: " + error.message, "error");
+      }
+      setIa(fila);
+      showToast("✓ Análisis listo");
+    } catch (e) { showToast(e.message, "error"); }
+    finally { setCargando(false); }
+  };
+
+  const res = ia?.resultado;
+  const alertas = res?.alertas || [];
+  const nUrg = alertas.filter((x) => x.nivel === "urgente").length;
+  const nDes = alertas.filter((x) => x.tipo === "Posible desertor").length;
+  const nuevas = ia ? nResp - (ia.n_respuestas || 0) : 0;
+  return (
+    <div className="af ia">
+      <section className="af-panel">
+        <div className="af-panel-cab">
+          <div>
+            <h3 className="af-h">Alertas de las encuestas</h3>
+            <div className="af-sub">{res ? `${alertas.length} alertas · ${nUrg} urgentes · ${nDes} posibles desertores · análisis con IA de ${ia.n_respuestas} respuestas` : "La IA lee las respuestas y los comentarios de los padres y le dice qué está mal y qué hacer"}</div>
+          </div>
+          <button className="dm-btn nar" onClick={analizar} disabled={cargando}><Sparkles size={15} />{cargando ? "Analizando… (hasta 1 minuto)" : res ? "Volver a analizar" : "Analizar con IA"}</button>
+        </div>
+        {ia === false && <div className="rm-frase ambar" style={{ marginBottom: 12 }}>Para guardar el análisis falta activar supabase/informe_encuestas_ia.sql. Puede analizar igual, pero no quedará guardado.</div>}
+        {nuevas > 0 && <div className="rm-frase ambar" style={{ marginBottom: 12 }}><span>Hay <b>{nuevas}</b> {nuevas === 1 ? "respuesta nueva" : "respuestas nuevas"} desde este análisis. Toque «Volver a analizar» para incluirlas.</span></div>}
+        {!res ? (
+          <p className="af-vacio ia-vacio">{ia === undefined ? "Cargando…" : nResp ? `Toque «Analizar con IA» para revisar las ${nResp} respuestas.` : "Cuando las familias respondan, aquí podrá analizarlas con IA."}</p>
+        ) : <>
+          <div className="af-aviso"><span><b>En pocas palabras.</b> {conNombres(res.en_pocas_palabras)}</span></div>
+          {alertas.length === 0 ? <p className="af-vacio">✓ Sin alertas</p> : (
+            <div className="af-tabla-caja"><table className="ia-tabla">
+              <thead><tr><th>Estado</th><th>Alerta</th><th>Sección</th><th>Qué pasa</th><th>Qué hacer</th></tr></thead>
+              <tbody>{alertas.map((x, i) => {
+                const [cls, txt] = NIVEL[x.nivel] || NIVEL.atencion;
+                const fams = (x.familias || []).map(nombre);
+                return (<tr key={i}>
+                  <td><span className={`af-est ${cls}`}>{txt}</span></td>
+                  <td className="af-corto"><div className="fuerte">{x.tipo}</div>{fams.length > 0 && <div className="chico" title={fams.join(", ")}>{fams.length > 2 ? `${fams.slice(0, 2).join(", ")} y ${fams.length - 2} más` : fams.join(", ")}</div>}</td>
+                  <td>{x.seccion}</td>
+                  <td>{conNombres(x.que_pasa)}{x.cita && <div className="chico ia-cita">“{x.cita}”</div>}</td>
+                  <td>{conNombres(x.que_hacer)}<div className="chico">{x.quien}</div></td>
+                </tr>);
+              })}</tbody>
+            </table></div>
+          )}
+          {res.lo_que_funciona?.length > 0 && <div className="ia-bien"><div className="fuerte verde"><ThumbsUp size={14} /> Lo que sí funciona</div><ul>{res.lo_que_funciona.map((t, i) => <li key={i}>{conNombres(t)}</li>)}</ul></div>}
+          <p className="af-nota"><b>Posible desertor:</b> contestó «No» o «Aún no sé» a si inscribirá a su hijo el próximo año. <b>Urgente:</b> dijo que no se inscribe o es una queja seria o repetida. Analizado con IA el {new Date(ia.generado_en).toLocaleDateString("es-HN", { day: "numeric", month: "long" })}{ia.generado_por ? ` (lo pidió ${ia.generado_por.split("@")[0]})` : ""}; la IA recibe las respuestas sin nombres. Revise antes de actuar.</p>
+        </>}
+      </section>
+    </div>
+  );
+}
+
 // ── Excel / PDF ──
-function reporteInforme(camp, r, bajasSec, notas) {
+function hojaIA(ia, filas, r) {
+  const res = ia.resultado;
+  const nombre = (c) => { const f = filas.find((x) => x.id === ia.familias?.[c]); return f ? r.familia(f) : c; };
+  const nom = (t) => String(t || "").replace(/\bF(\d+)\b/g, (m) => nombre(m));
+  const NIV = { urgente: "Urgente", atencion: "Atención" };
+  const al = res.alertas || [];
+  return [
+    { nombre: "Resumen IA", titulo: "Resumen del análisis con IA", sangria: false, columnas: [{ t: "Tema" }, { t: "Detalle" }],
+      filas: [
+        { c: ["En pocas palabras", nom(res.en_pocas_palabras)] },
+        { c: ["Alertas", `${al.length} en total · ${al.filter((x) => x.nivel === "urgente").length} urgentes`] },
+        { tipo: "gran", c: ["Posibles desertores", String(al.filter((x) => x.tipo === "Posible desertor").length)] },
+        ...(res.lo_que_funciona || []).map((t, i) => ({ c: [i === 0 ? "Lo que sí funciona" : "", nom(t)] })),
+      ],
+      pie: `Análisis con IA del ${new Date(ia.generado_en).toLocaleDateString("es-HN", { day: "numeric", month: "long", year: "numeric" })} con ${ia.n_respuestas} respuestas. La IA recibe las respuestas sin nombres.` },
+    { nombre: "Alertas", titulo: "Alertas de las encuestas", sangria: false,
+      columnas: [{ t: "Estado", ancho: 70 }, { t: "Alerta" }, { t: "Sección" }, { t: "Familia(s)" }, { t: "Qué pasa" }, { t: "Qué hacer" }],
+      filas: al.map((x) => ({ c: [NIV[x.nivel] || x.nivel, x.tipo, x.seccion, (x.familias || []).map(nombre).join(", "), nom(x.que_pasa) + (x.cita ? `\n“${x.cita}”` : ""), `${nom(x.que_hacer)} (${x.quien})`] })),
+      pie: "Posible desertor: contestó «No» o «Aún no sé» a si inscribirá a su hijo el próximo año. Urgente: dijo que no se inscribe o es una queja seria o repetida." },
+  ];
+}
+
+function reporteInforme(camp, r, bajasSec, notas, ia, filas) {
   const asp = r.escuela.aspectos;
   const nota = (k) => notas?.[k]?.nota || "";
   const filaGrupo = (g, extra) => ({ c: [g.nombre, extra, `${g.a.n} de ${g.a.total}`, g.a.general?.prom != null ? g.a.general.prom.toFixed(1) : "—", g.a.nps ? g.a.nps.valor : "—", g.a.desertores.length] });
@@ -231,7 +364,7 @@ function reporteInforme(camp, r, bajasSec, notas) {
         ...(r.escuela.nps ? [{ c: ["Recomendación (NPS)", `${r.escuela.nps.valor} · ${r.escuela.nps.pro} recomiendan, ${r.escuela.nps.det} no`] }] : []),
         { tipo: "gran", c: ["Posibles desertores", String(r.escuela.desertores.length)] },
       ] },
-    { nombre: "Alertas", titulo: "Alertas y posibles desertores", sangria: false, columnas: [{ t: "Familia" }, { t: "Sección" }, { t: "Maestra(s)" }, { t: "¿Se inscribe?" }, { t: "General", ent: true, ancho: 55 }, { t: "Qué pidió mejorar" }],
+    { nombre: "Alertas por reglas", titulo: "Alertas por reglas y posibles desertores", sangria: false, columnas: [{ t: "Familia" }, { t: "Sección" }, { t: "Maestra(s)" }, { t: "¿Se inscribe?" }, { t: "General", ent: true, ancho: 55 }, { t: "Qué pidió mejorar" }],
       filas: [
         ...r.escuela.alertas.map((x) => ({ tipo: "sec", c: [x, "", "", "", "", ""] })),
         ...r.desertores.map((d) => ({ c: [d.familia, d.secciones, d.maestras, d.respuesta, d.general, d.mejorar] })),
@@ -249,6 +382,7 @@ function reporteInforme(camp, r, bajasSec, notas) {
     { nombre: "Bajas", titulo: "Encuestas de salida (alumnos dados de baja)", sangria: false, columnas: [{ t: "Sección" }, { t: "Alumno" }, { t: "Fecha de baja" }, { t: "Motivo" }, { t: "¿Volvería?" }, { t: "Comentario" }],
       filas: bajasSec.length ? bajasSec.flatMap((g) => g.detalle.map((d) => ({ c: [g.seccion, d.alumno, d.fecha || "", d.resp ? d.motivo : "Sin responder", d.volveria, d.comentario] }))) : [{ c: ["Sin bajas registradas", "", "", "", "", ""] }] },
   ];
+  if (ia?.resultado) hojas.unshift(...hojaIA(ia, filas, r));
   return { titulo: "Informe de las encuestas", periodo: camp.nombre.replace(/^.*·\s*/, ""), modulo: "Marketing relacional", moneda: false, hojas };
 }
 
@@ -334,6 +468,7 @@ const PESTANAS = [
 export function InformeEncuestas({ data, showToast }) {
   const s = useInforme(data);
   const [pest, setPest] = useState("resumen");
+  const [detalle, setDetalle] = useState(false);
   const camp = (s.campanas || []).find((c) => c.id === s.sel);
   const r = useMemo(() => (camp ? armar(data, camp, s.filas, s.maestros) : null), [data, camp, s.filas, s.maestros]);
   const bajasSec = useMemo(() => (r ? resumenBajas(s.bajas, data, r.nomSec) : []), [s.bajas, data, r]);
@@ -357,7 +492,7 @@ export function InformeEncuestas({ data, showToast }) {
               </select>
             ) : <div className="rm-tit">{camp.nombre}</div>}
           </div>
-          <div className="dm-cab-der"><BarraDescargas compacto showToast={showToast} reporte={() => reporteInforme(camp, r, bajasSec, s.notas)} /></div>
+          <div className="dm-cab-der"><BarraDescargas compacto showToast={showToast} reporte={() => reporteInforme(camp, r, bajasSec, s.notas, s.ia, s.filas)} /></div>
         </div>
         <div className="rm-cuerpo">
           <div className="rm-fila mk-fila4">
@@ -366,10 +501,14 @@ export function InformeEncuestas({ data, showToast }) {
             <div className="rm-k" style={{ "--rm-c": npsColor }}><div className="rm-k-t">Recomendación (NPS)</div><div className="rm-k-v">{e.nps?.valor ?? "—"}</div><div className="rm-k-s">{e.nps ? `${e.nps.pro} recomiendan · ${e.nps.det} no` : "de −100 a 100"}</div></div>
             <div className="rm-k" style={{ "--rm-c": e.desertores.length ? "var(--rm-rojo)" : "var(--rm-verde)" }}><div className="rm-k-t">Posibles desertores</div><div className="rm-k-v">{e.desertores.length}</div><div className="rm-k-s">dijeron «No» o «Aún no sé»</div></div>
           </div>
-          <div className="rm-frase"><span><span className="ie-resena-t">Reseña general.</span> {e.resena}</span></div>
+          {!s.ia?.resultado && <div className="rm-frase"><span><span className="ie-resena-t">Reseña general.</span> {e.resena}</span></div>}
         </div>
       </div>
 
+      <AnalisisIA camp={camp} filas={s.filas} bajas={s.bajas} data={data} r={r} ia={s.ia} setIa={s.setIa} showToast={showToast} />
+
+      <button className="ie-detalle-btn" onClick={() => setDetalle(!detalle)} aria-expanded={detalle}><BarChart3 size={16} />{detalle ? "Ocultar el detalle con cifras" : "Ver el detalle con cifras (por sección, por maestra y bajas)"}</button>
+      {detalle && <>
       <div className="pestanas ie-pestanas" role="tablist">
         {PESTANAS.map(({ id, label, icon: I }) => (
           <button key={id} role="tab" aria-selected={pest === id} className={"pestana" + (pest === id ? " on" : "")} onClick={() => setPest(id)}><I size={15} />{label}</button>
@@ -432,6 +571,7 @@ export function InformeEncuestas({ data, showToast }) {
           <p className="dm-nota">Las bajas anteriores al 25 de noviembre no tienen encuesta de salida.</p>
         </div></div>
       )}
+      </>}
     </div>
   );
 }
