@@ -7,7 +7,7 @@ import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import { supabase, SUPABASE_URL, SUPABASE_ANON_KEY } from "../src/supabaseClient.js";
 
-export const config = { maxDuration: 120 };
+export const config = { maxDuration: 60 };
 
 const MODELO = process.env.ANTHROPIC_MODEL_ENCUESTAS || "claude-opus-5-5";
 
@@ -32,7 +32,7 @@ const ESQUEMA = {
     en_pocas_palabras: { type: "string", description: "2 o 3 frases: cómo está la escuela y lo más urgente." },
     alertas: {
       type: "array",
-      description: "Todas las alertas, primero las urgentes. Una por cada posible desertor; las quejas o pedidos que se repiten van juntos en una sola alerta.",
+      description: "Máximo 10 alertas, primero las urgentes. Una por cada posible desertor; las quejas o pedidos que se repiten van juntos en una sola alerta.",
       items: {
         type: "object", additionalProperties: false,
         required: ["nivel", "tipo", "seccion", "familias", "que_pasa", "cita", "que_hacer", "quien"],
@@ -77,12 +77,11 @@ export default async function handler(req, res) {
 
   const client = new Anthropic();
   try {
-    const stream = client.beta.messages.stream({
+    // effort "low": el análisis debe terminar antes del límite de 60 s de Vercel
+    const stream = client.messages.stream({
       model: MODELO,
       max_tokens: 16000,
-      betas: ["server-side-fallback-2026-07-01"],
-      fallbacks: "default",
-      output_config: { effort: "medium", format: { type: "json_schema", schema: ESQUEMA } },
+      output_config: { effort: "low", format: { type: "json_schema", schema: ESQUEMA } },
       system: INSTRUCCIONES,
       messages: [{ role: "user", content: `DATOS DE LA ENCUESTA (JSON):\n${datos}\n\nHaz el análisis.` }],
     });
@@ -99,7 +98,11 @@ export default async function handler(req, res) {
     else if (error instanceof Anthropic.AuthenticationError) mensaje = "La clave ANTHROPIC_API_KEY configurada en Vercel no es válida.";
     else if (error instanceof Anthropic.RateLimitError) mensaje = "La IA está ocupada. Espera un momento y vuelve a intentar.";
     else if (error instanceof Anthropic.BadRequestError) mensaje = `La IA rechazó la solicitud: ${error.message}`;
+    else if (error instanceof Anthropic.NotFoundError) mensaje = `El modelo ${MODELO} no está disponible para esta clave.`;
+    else if (error instanceof Anthropic.PermissionDeniedError) mensaje = "La clave de IA no tiene permiso para este modelo.";
+    else if (error instanceof Anthropic.APIConnectionTimeoutError) mensaje = "La IA tardó demasiado. Intenta de nuevo.";
     else if (error instanceof Anthropic.APIError) mensaje = `Error del servicio de IA (${error.status}). Intenta de nuevo en un momento.`;
+    console.error("analisis-encuestas:", error);
     return res.status(500).json({ error: mensaje });
   }
 }
