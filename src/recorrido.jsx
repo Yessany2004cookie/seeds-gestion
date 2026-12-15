@@ -16,9 +16,12 @@ import { btn, btnO, vidrio } from "./estilo";
 //  lleva el botón "Ver" (opcional).
 // ════════════════════════════════════════════════════════════
 export const NOVEDADES = [
+  // ── Publicado el 15-dic-2026 ──
+  { id: "2026-12-15-departamentos", rol: "admin", fecha: "2026-12-15", titulo: "Marketing y Recursos humanos, cada uno en su lugar", ir: "grupo:marketing_g",
+    texto: "Marketing y Recursos humanos ya no están dentro de Escuela y alumnado: ahora son categorías propias del menú, con una tarjeta por cada pantalla. Escuela y alumnado queda con lo académico." },
   // ── Publicado el 9-dic-2026 ──
   { id: "2026-12-09-rrhh", rol: "admin", fecha: "2026-12-09", titulo: "Recursos humanos con gráficas", ir: "rrhh", modulo: "rrhh",
-    texto: "En Escuela y alumnado → Recursos humanos vea las horas de entrada y salida de cada docente, quién pasa lista y quién no, y las gráficas de Marketing relacional. En Maestros → Dar acceso puede crear una cuenta de solo lectura para verlo." },
+    texto: "En Recursos humanos vea las horas de entrada y salida de cada docente, quién pasa lista y quién no, y las gráficas de Marketing relacional. En Maestros → Dar acceso puede crear una cuenta de solo lectura para verlo." },
   { id: "2026-12-09-marcas-docente", rol: "docente", fecha: "2026-12-09", titulo: "Marque su entrada y salida", ir: "marcas", modulo: "marcas",
     texto: "Al llegar y al irse de la escuela, toque “Marcar entrada” o “Marcar salida” en Inicio. Se usa la ubicación del teléfono: el navegador le pedirá permiso la primera vez." },
   { id: "2026-12-09-marcas-admin", rol: "admin", fecha: "2026-12-09", titulo: "Entrada y salida de docentes", ir: "docentes", modulo: "marcas",
@@ -50,7 +53,7 @@ export const NOVEDADES = [
     texto: "El recorrido guiado ya muestra todo lo nuevo. Puede repetirlo cuando quiera con el botón ? de arriba." },
   // ── Publicado el 23-nov-2026 ──
   { id: "2026-11-menu-agrupado", rol: "admin", fecha: "2026-11-23", titulo: "Menú ordenado por áreas",
-    texto: "El menú se agrupa en Escuela y alumnado, Cobros, Finanzas, Contabilidad y Configuración." },
+    texto: "El menú se agrupa en Escuela y alumnado, Marketing, Recursos humanos, Cobros, Finanzas, Contabilidad y Configuración." },
   { id: "2026-11-alertas", rol: "admin", fecha: "2026-11-23", titulo: "Alertas financieras", ir: "alertas", modulo: "alertas",
     texto: "Avisos automáticos de cobros atrasados, gastos fuera de lo normal y otros puntos que conviene revisar." },
   { id: "2026-11-contabilidad", rol: "admin", fecha: "2026-11-23", titulo: "Contabilidad", ir: "c_resultados", modulo: "contabilidad",
@@ -78,6 +81,8 @@ export const PASOS_ADMIN = [
   { objetivo: "n-dashboard", menu: true, titulo: "Inicio", texto: "Los números del mes de un vistazo: lo cobrado, lo que entró y lo que falta frente a la meta, planilla y servicios, y las alertas del sistema." },
   { objetivo: "g-escuela", menu: true, titulo: "Menú con tarjetas", texto: "Toque el nombre de un grupo y verá todas sus pantallas en tarjetas grandes. La flechita ▶ de la derecha solo abre o cierra la lista." },
   { objetivo: "g-escuela", menu: true, titulo: "Escuela y alumnado", texto: "Secciones, maestros, matrícula de alumnos y, si está activa, la gestión curricular: solicitudes, asistencia, reflections, check list y bitácoras." },
+  { objetivo: "g-marketing_g", menu: true, titulo: "Marketing", texto: "La relación con las familias: novedades, avisos, bienvenidas, encuesta de satisfacción, bajas, el informe de las encuestas y la página web." },
+  { objetivo: "g-rrhh_g", menu: true, modulo: "rrhh", titulo: "Recursos humanos", texto: "El personal: horas de entrada y salida de cada docente, quién pasa lista y los resultados de Marketing en gráficas." },
   { objetivo: "g-cobros", menu: true, titulo: "Cobros", texto: "Facturas y pagos de mensualidades, el historial de cada alumno y, según lo que tenga activo, recordatorios, materiales y graduación." },
   { objetivo: "g-finanzas_g", menu: true, titulo: "Finanzas", texto: "Alertas, gastos, deudas y caja, ingresos extra y reportes. Puede ver los números en Vista sencilla o Vista Excel y descargarlos en Excel o PDF con el logo." },
   { objetivo: "g-contab_g", menu: true, modulo: "contabilidad", titulo: "Contabilidad", texto: "Estados financieros, libro diario y mayor, balanza, antigüedad de saldos, ajustes, apertura y cierre de mes. Todo se descarga en Excel o PDF formal." },

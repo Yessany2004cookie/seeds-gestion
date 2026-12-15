@@ -1,6 +1,6 @@
 // ════════════════════════════════════════════════════════════
 //  TARJETAS DE NAVEGACIÓN
-//  Al tocar una categoría del menú (Escuela y alumnado, Cobros, Finanzas…)
+//  Al tocar una categoría del menú (Escuela y alumnado, Marketing, Cobros…)
 //  se abre una página con una tarjeta por cada módulo de esa categoría y una
 //  explicación corta de lo que se hace adentro. Mismo estilo Soft UI de Inicio.
 //  Respeta módulos apagados y pestañas ocultas o renombradas: recibe el
@@ -15,8 +15,16 @@ export const DESCRIPCIONES = {
   maestros: "Datos de cada maestro, su salario mensual y las secciones que tiene asignadas.",
   alumnos: "Matricule alumnos nuevos, cámbielos de sección, registre a sus padres y vea quién está activo o de baja.",
   docentes: "Revise lo que envían los docentes: solicitudes, asistencia y parte mensual, reflections, check list de clase y bitácoras.",
-  marketing: "Relación con las familias: encuestas a bajas y de satisfacción por WhatsApp, y la edición de la página web de la escuela.",
-  rrhh: "Tablero con gráficas: horas de entrada y salida de cada docente, quién pasa lista y quién no, y los resultados de las encuestas de Marketing relacional.",
+  marketing: "Lo último en la relación con las familias: encuestas que llegaron, respuestas de la semana y avisos atrasados.",
+  mk_avisos: "Lo que toca hacer hoy: bienvenidas a alumnos nuevos, encuestas a bajas y la encuesta de satisfacción del periodo.",
+  mk_bienvenida: "Mensaje de bienvenida por WhatsApp a las familias de los alumnos que se acaban de matricular.",
+  mk_satisfaccion: "Cree y envíe la encuesta de satisfacción a las familias y vea sus respuestas por sección.",
+  mk_bajas: "Encuesta a las familias que se fueron: por qué se retiraron y si volverían a la escuela.",
+  mk_informe: "Análisis de las encuestas por sección y por maestra: alertas, posibles desertores y qué hacer.",
+  mk_web: "Su misma página web: toque cualquier texto, foto o enlace para cambiarlo y publíquelo.",
+  rrhh: "Horas de entrada y salida de cada docente en el mes, con gráficas, en Excel o PDF.",
+  rh_lista: "Quién pasa lista en sus clases y quién no, por docente y por mes.",
+  rh_marketing: "Gráficas de las encuestas de satisfacción y de las bajas, sin nombres de familias.",
   facturas: "Envíe los cobros de mensualidad a los padres y confirme los pagos que entran, con su comprobante.",
   historial: "Consulte todo lo que ha pagado y debe cada alumno, mes por mes.",
   recordatorios: "Mande recordatorios de pago por WhatsApp a los padres que tienen cobros pendientes.",
@@ -44,6 +52,8 @@ export const DESCRIPCIONES = {
 // Una frase que presenta cada categoría
 export const INTRO_GRUPO = {
   escuela: "Todo lo que tiene que ver con la vida académica: grupos, maestros, alumnos y el trabajo de los docentes.",
+  marketing_g: "La relación con las familias y la imagen de la escuela: encuestas, bienvenidas, bajas y la página web.",
+  rrhh_g: "El personal de la escuela: horas de entrada y salida, quién pasa lista y los resultados que ven las familias.",
   cobros: "El dinero que entra por los alumnos: mensualidades, materiales, graduación y recordatorios a los padres.",
   finanzas_g: "El día a día del dinero de la escuela: gastos, ingresos extra, alertas y reportes del mes.",
   contab_g: "Los libros y estados financieros de la escuela, como los lleva un contador.",
