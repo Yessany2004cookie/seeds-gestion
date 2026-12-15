@@ -10,7 +10,7 @@ import { createClient } from '@supabase/supabase-js';
 // real está en las políticas RLS de la base de datos (solo usuarios
 // autenticados pueden leer/escribir).
 
-import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabaseConfig';
+import { SUPABASE_URL, SUPABASE_ANON_KEY } from './supabaseConfig.js';
 export { SUPABASE_URL, SUPABASE_ANON_KEY };
 
 export const supabase = createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
