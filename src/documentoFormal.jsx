@@ -72,18 +72,20 @@ export async function crearExcelFormal(writeExcelFile, extraHoja, reporte, marca
       return h.columnas.map((c, i) => {
         const v = (f.c || [])[i];
         const base = { fontWeight: neg ? "bold" : undefined, backgroundColor: fondo, textColor: t === "det" ? GRIS : (c.num && f.color) || undefined, alignVertical: "top", indent: i === 0 && t === "det" ? 2 : i === 0 && t === "it" && h.sangria !== false ? 1 : undefined, ...lin };
+        if (c.barra && typeof v === "number") return { ...base, value: c.pct ? v / 100 : v, type: Number, format: c.pct ? "0%" : c.dec ? "0." + "0".repeat(c.dec) : "0", align: "right", fontFamily: MONO };
         if (c.num && typeof v === "number") return { ...base, value: Math.round(v * 100) / 100, type: Number, format: FMT_L, fontFamily: MONO };
         if (c.ent && typeof v === "number") return { ...base, value: v, type: Number, format: "0", align: "right", fontFamily: MONO };
         if (c.pct && typeof v === "number") return { ...base, value: v / 100, type: Number, format: "0.0%", align: "right", fontFamily: MONO };
         return { ...base, value: v === undefined || v === null || v === "" ? null : String(v), type: String, wrap: i === 0 || !c.ancho };
       });
     });
+    const intro = h.intro ? [[{ value: h.intro, fontSize: 10.5, textColor: "#1F2937", backgroundColor: "#FFF4EC", wrap: true, columnSpan: ancho, height: Math.min(140, 16 * Math.ceil(h.intro.length / (ancho * 18)) + 10), alignVertical: "top" }, ...Array(ancho - 1).fill(null)], Array(ancho).fill(null)] : [];
     const notas = h.pie ? [[], [{ value: h.pie, fontSize: 9, textColor: GRIS, wrap: true, columnSpan: ancho, height: 28, alignVertical: "top" }, ...Array(ancho - 1).fill(null)]] : [];
     return {
-      data: [...enc, titulos, ...cuerpo, ...notas],
+      data: [...enc, ...intro, titulos, ...cuerpo, ...notas],
       sheet: (h.nombre || h.titulo || "Hoja").replace(/[\\/?*[\]:]/g, "-").slice(0, 31),
       columns: h.columnas.map((c, i) => ({ width: c.ancho ? Math.max(11, Math.round(c.ancho / 7)) : i === 0 ? 46 : 30 })),
-      stickyRowsCount: enc.length + 1, showGridLines: false,
+      stickyRowsCount: h.intro ? 0 : enc.length + 1, showGridLines: false,
       orientation: ancho > 4 ? "landscape" : "portrait", ajustarAncho: true, pie: `${marca.nombre} · ${reporte.modulo} · ${reporte.titulo}`,
       images: logo ? [{ ...logo, dpi: 96, anchor: { row: 1, column: 1 }, offsetX: 4, offsetY: 4, title: marca.nombre }] : undefined,
     };
@@ -120,20 +122,30 @@ const CSS = `
 .pf tr.gran td{font-weight:800;background:${TOTAL};border-top:1px solid ${AZUL};border-bottom:3px double ${AZUL}}
 .pf tr.vacia td{border:0;height:8px}
 .pf .der{text-align:right;white-space:nowrap;font-family:"IBM Plex Mono",Consolas,monospace}
+.pf .intro{font-size:11.5px;line-height:1.55;color:#1F2937;background:#FFF4EC;border-left:3px solid ${NARANJA};padding:9px 12px;margin:0 0 8px;border-radius:0 4px 4px 0}
+.pf td.cb{white-space:nowrap;width:42%}
+.pf .br{display:inline-block;vertical-align:middle;width:72%;height:9px;margin-right:7px}
+.pf tr{page-break-inside:avoid;break-inside:avoid}
+.pf h2{page-break-after:avoid;break-after:avoid}
+.pf .bv{font-family:"IBM Plex Mono",Consolas,monospace;font-size:10px;vertical-align:middle}
 .pf .nota{font-size:9px;color:${GRIS};margin-top:5px;line-height:1.5}
 .pf .firmas{display:flex;gap:40px;margin-top:38px}
 .pf .firmas div{flex:1;border-top:1px solid #1F2937;padding-top:4px;font-size:9.5px;text-align:center;color:${GRIS}}
 .pf .pie{margin-top:14px;padding-top:6px;border-top:1px solid #DCE1E8;font-size:8.5px;color:${GRIS};display:flex;justify-content:space-between}
 `;
 export function documentoFormal(reporte, marca) {
-  const celda = (c, v) => (c.num && typeof v === "number" ? Lh(v) : c.pct && typeof v === "number" ? `${v.toFixed(1)}%` : esc(v ?? ""));
-  const tabla = (h) => `<table><thead><tr>${h.columnas.map((c) => `<th class="${c.num || c.pct || c.ent ? "der" : ""}"${c.ancho ? ` style="width:${c.ancho}px"` : ""}>${esc(c.t)}</th>`).join("")}</tr></thead><tbody>
+  const celda = (c, v, f) => (c.barra && typeof v === "number" ? barra(c, v, f) : c.num && typeof v === "number" ? Lh(v) : c.pct && typeof v === "number" ? `${v.toFixed(1)}%` : esc(v ?? "").replace(/\n/g, "<br>"));
+  // Columna con barra (c.barra = valor máximo): en el PDF dibuja una barra corta con la cifra al lado
+  const barra = (c, v, f) => { const w = Math.max(0, Math.min(100, (v / c.barra) * 100)); return `<svg class="br" viewBox="0 0 100 9" preserveAspectRatio="none" width="160" height="9"><rect width="100" height="9" fill="#EEF1F5"/><rect width="${w}" height="9" fill="${f.colorBarra || NARANJA}"/></svg><b class="bv">${c.pct ? v.toFixed(0) + "%" : (c.dec ? v.toFixed(c.dec) : v)}</b>`; };
+  const tabla = (h) => `<table><thead><tr>${h.columnas.map((c) => `<th class="${(c.num || c.pct || c.ent) && !c.barra ? "der" : ""}"${c.ancho ? ` style="width:${c.ancho}px"` : ""}>${esc(c.t)}</th>`).join("")}</tr></thead><tbody>
     ${h.filas.map((f) => { const t = f.tipo || "it"; if (t === "vacia") return `<tr class="vacia"><td colspan="${h.columnas.length}"></td></tr>`;
-      return `<tr class="${t}">${h.columnas.map((c, i) => `<td class="${i === 0 ? "c0" + (h.sangria !== false ? " sg" : "") : ""} ${c.num || c.pct || c.ent ? "der" : ""}"${f.color && c.num ? ` style="color:${f.color}"` : ""}>${celda(c, (f.c || [])[i])}</td>`).join("")}</tr>`; }).join("")}
+      return `<tr class="${t}">${h.columnas.map((c, i) => `<td class="${i === 0 ? "c0" + (h.sangria !== false ? " sg" : "") : ""} ${c.barra ? "cb" : c.num || c.pct || c.ent ? "der" : ""}"${f.color && c.num ? ` style="color:${f.color}"` : ""}>${celda(c, (f.c || [])[i], f)}</td>`).join("")}</tr>`; }).join("")}
   </tbody></table>${h.pie ? `<div class="nota">${esc(h.pie)}</div>` : ""}`;
   const cab = `<div class="cab">${marca.logo ? `<img src="${esc(marca.logo)}" alt="">` : ""}<div class="t"><div class="n">${esc(marca.nombre)}</div><div class="s">${esc(reporte.modulo)}${marca.sede ? " · " + esc(marca.sede) : ""}</div><div class="d">${esc(reporte.titulo)}</div></div>
     <div class="p">${reporte.periodo ? `Periodo: <b>${esc(reporte.periodo)}</b><br>` : ""}Generado el <b>${esc(generadoTxt())}</b>${reporte.moneda === false ? "" : "<br>Cifras en Lempiras (L)"}</div></div>`;
-  const secciones = reporte.hojas.map((h, i) => `<div class="sec${i > 0 && reporte.hojas.length > 1 && h.filas.length > 18 ? " salto" : ""}">${reporte.hojas.length > 1 || h.titulo !== reporte.titulo ? `<h2>${esc(h.titulo || h.nombre)}</h2>` : ""}${tabla(h)}</div>`).join("");
+  // h.salto = empieza en página nueva; h.soloExcel = hoja de detalle que va en el Excel pero no en el PDF; h.intro = párrafo antes de la tabla
+  const hojas = reporte.hojas.filter((h) => !h.soloExcel);
+  const secciones = hojas.map((h, i) => `<div class="sec${i > 0 && hojas.length > 1 && (h.salto || h.filas.length > 18) ? " salto" : ""}">${hojas.length > 1 || h.titulo !== reporte.titulo ? `<h2>${esc(h.titulo || h.nombre)}</h2>` : ""}${h.intro ? `<div class="intro">${esc(h.intro).replace(/\n/g, "<br>")}</div>` : ""}${h.filas.length || !h.intro ? tabla(h) : ""}</div>`).join("");
   const firmas = reporte.firmas ? `<div class="firmas"><div>Elaborado por</div><div>Revisado por</div><div>Administración</div></div>` : "";
   return `<div class="pf"><style>${CSS}</style>${cab}${secciones}${firmas}<div class="pie"><span>${esc(marca.nombre)} · ${esc(reporte.modulo)} · ${esc(reporte.titulo)}</span><span>Documento generado por el sistema</span></div></div>`;
 }
