@@ -18,8 +18,8 @@ import { useRecorrido, Recorrido, BotonAyuda, PASOS_ADMIN } from "./recorrido";
 import { SelectorFondo } from "./fondo";
 import { useModulos, ModulosPanel } from "./modulos";
 import { RespaldosAutomaticos } from "./respaldosAuto";
-import { MarketingApp, MarketingPanel } from "./marketing";
-import { RrhhApp, RecursosHumanosPanel } from "./rrhh";
+import { MarketingApp, MarketingPanel, PAGINAS_MARKETING } from "./marketing";
+import { RrhhApp, RecursosHumanosPanel, PAGINAS_RRHH } from "./rrhh";
 import { AvisoNovedadesInicio } from "./marketingNovedades";
 import { ResumenMatricula, EncuestasDesercion, EnviarEncuesta, useEncuestas, encuestaDeAlumno } from "./desercion";
 import { deudoresDelMes } from "./deudoresMes";
@@ -31,7 +31,7 @@ import {
   Plus, Trash2, Edit, Search, Calendar, X, Eye,
   Send, Home, UserPlus, GraduationCap, Phone, Mail, DollarSign,
   Check, AlertCircle, Menu, RefreshCw, Download, Upload, Award, MessageCircle, Sparkles, ClipboardList,
-  ChevronLeft as AtrasIcon, TrendingUp, Heart, Briefcase,
+  ChevronLeft as AtrasIcon, TrendingUp, Heart, Briefcase, Newspaper,
 } from "lucide-react";
 
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
@@ -853,7 +853,12 @@ export default function App() {
     {id:"inicio",label:null,items:[{id:"dashboard",label:"Inicio",icon:Home}]},
     {id:"escuela",label:"Escuela y alumnado",icon:GraduationCap,items:[
       {id:"secciones",label:"Secciones",icon:BookOpen},{id:"maestros",label:"Maestros",icon:GraduationCap},
-      {id:"alumnos",label:"Matrícula",icon:Users},{id:"docentes",label:"Gestión curricular",icon:ClipboardList,modulo:"docentes"},{id:"marketing",label:"Marketing relacional",icon:Heart},{id:"rrhh",label:"Recursos humanos",icon:Briefcase,modulo:"rrhh"}]},
+      {id:"alumnos",label:"Matrícula",icon:Users},{id:"docentes",label:"Gestión curricular",icon:ClipboardList,modulo:"docentes"}]},
+    // Departamentos aparte: cada pestaña de Marketing y de Recursos humanos es su propia página.
+    // "marketing" y "rrhh" conservan su id (enlaces de Inicio y novedades siguen llegando).
+    {id:"marketing_g",label:"Marketing",icon:Heart,items:[
+      {id:"marketing",label:"Novedades",icon:Newspaper},...PAGINAS_MARKETING.map(p=>({id:"mk_"+p.id,label:p.label,icon:p.icon}))]},
+    {id:"rrhh_g",label:"Recursos humanos",icon:Briefcase,modulo:"rrhh",items:PAGINAS_RRHH.map((p,i)=>({id:i?"rh_"+p.id:"rrhh",label:p.label,icon:p.icon}))},
     {id:"cobros",label:"Cobros",icon:FileText,items:[
       {id:"facturas",label:"Facturas y pagos",icon:FileText},{id:"historial",label:"Historial",icon:Calendar},
       {id:"recordatorios",label:"Recordatorios",icon:Bell,modulo:"recordatorios"},{id:"materiales",label:"Materiales",icon:CreditCard,modulo:"materiales"},
@@ -905,6 +910,8 @@ export default function App() {
   const propsSuc = { data: dataSuc, loadData, showToast, sucursalActiva };
 
   const props = { data, loadData, showToast, sucursalActiva };
+  // Las pantallas de Marketing se enlazan entre sí (p. ej. Avisos → Bienvenida)
+  const irMarketing = (t) => setPage(t==="novedades"?"marketing":"mk_"+t);
   const pageMap = {
     dashboard:<Dashboard data={dataSuc} setPage={setPage} loadData={loadData} showToast={showToast}/>,
     secciones:<SeccionesPage {...props}/>,
@@ -931,8 +938,9 @@ export default function App() {
     c_catalogo:<ContabilidadPage key="catalogo" data={data} showToast={showToast} tabFijo="catalogo"/>,
     reportes:<>{modulos.activo("contador")&&<UsoSistemaPanel secciones={[...NAV,...GRUPOS_TODOS.filter(g=>g.label).map(g=>({id:"grupo:"+g.id,label:g.label}))]} showToast={showToast}/>}<ReportesPage {...propsSuc}/></>,
     docentes:<AdminDocentesPage data={dataSuc} showToast={showToast}/>,
-    marketing:<MarketingPanel data={data} showToast={showToast}/>,
-    rrhh:<RecursosHumanosPanel showToast={showToast}/>,
+    marketing:<MarketingPanel key="novedades" data={data} showToast={showToast} tab="novedades" onTab={irMarketing}/>,
+    ...Object.fromEntries(PAGINAS_MARKETING.map(p=>["mk_"+p.id,<MarketingPanel key={p.id} data={data} showToast={showToast} tab={p.id} onTab={irMarketing}/>])),
+    ...Object.fromEntries(PAGINAS_RRHH.map((p,i)=>[i?"rh_"+p.id:"rrhh",<RecursosHumanosPanel key={p.id} showToast={showToast} tab={p.id}/>])),
     config:<ConfiguracionPage {...props}/>,
     sistema:<SistemaPage data={data} loadData={loadData} showToast={showToast} session={session}
       personalizar={{grupos:GRUPOS_TODOS.filter(g=>g.label),pestanas:GRUPOS_TODOS.flatMap(g=>g.items),pestanasDocente:modulos.activo("docentes")?PESTANAS_DOCENTE.filter(n=>modulos.activo(n.modulo)):[],onEditarMenu:()=>{setPersonalizando(true);setSidebarOpen(true);}}}/>,

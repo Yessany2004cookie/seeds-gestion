@@ -126,7 +126,7 @@ export function MarketingPanel({ data, showToast, estado, tab: tabExt, onTab }) 
           <button key={id} role="tab" aria-selected={tab === id} className={tab === id ? "on" : ""} onClick={() => irA(id)}><I size={16} />{label}{cuentas[id] > 0 && <span className="mk-cont alerta">{cuentas[id]}</span>}</button>
         ))}
       </div>}
-      {tab === "novedades" && !tabExt && <Novedades data={data} />}
+      {tab === "novedades" && <Novedades data={data} />}
       {tab === "avisos" && <Avisos data={data} md={md} encuestas={encuestas} irA={irA} />}
       {tab === "bienvenida" && <Bienvenida data={data} md={md} showToast={showToast} />}
       {tab === "bajas" && (
