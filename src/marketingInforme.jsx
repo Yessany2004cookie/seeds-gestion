@@ -267,8 +267,15 @@ function AnalisisIA({ camp, filas, bajas, data, r, ia, setIa, showToast }) {
       const { familias, datos } = datosParaIA(camp, filas, bajas, data, r);
       const { data: ses } = await supabase.auth.getSession();
       const resp = await fetch("/api/analisis-encuestas", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${ses?.session?.access_token || ""}` }, body: JSON.stringify({ datos }) });
-      let j = null; try { j = await resp.json(); } catch (e) { /* sin cuerpo */ }
-      if (!resp.ok || !j?.resultado) throw new Error(j?.error || (resp.status === 404 ? "El análisis con IA todavía no está publicado." : "No se pudo hacer el análisis."));
+      const txt = await resp.text();
+      let j = null; try { j = JSON.parse(txt); } catch (e) { /* respuesta que no es JSON (p. ej. tiempo agotado en Vercel) */ }
+      if (!resp.ok || !j?.resultado) {
+        const motivo = j?.error
+          || (resp.status === 404 ? "el análisis con IA todavía no está publicado"
+          : resp.status === 504 || /TIMEOUT/i.test(txt) ? "la IA tardó más de 1 minuto; intente de nuevo"
+          : `error ${resp.status}${txt ? ": " + txt.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 120) : ""}`);
+        throw new Error("No se pudo analizar con IA: " + motivo);
+      }
       const { data: u } = await supabase.auth.getUser();
       const fila = { campana_id: camp.id, resultado: j.resultado, familias, n_respuestas: nResp, modelo: j.modelo || null, generado_por: u?.user?.email || null, generado_en: new Date().toISOString() };
       if (ia !== false) {
