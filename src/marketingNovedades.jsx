@@ -32,6 +32,30 @@ const cuando = (f) => {
   return fechaC(f);
 };
 
+// ── Arman «lo que contestó» un padre, para la vista tipo Google Forms ──
+const nomSec = (data, id) => (data.secciones.find((s) => s.id === id)?.nombre || "").trim();
+export function detalleSalida(x, data) {
+  const a = data.alumnos.find((y) => y.id === x.alumno_id);
+  const p = a && (data.padres || []).find((y) => y.id === a.padre_id);
+  const n = a?.nombre || "un alumno";
+  const sc = nomSec(data, x.seccion_id || a?.seccion_id);
+  return { id: "s" + x.id, encuesta: "Encuesta de salida", clase: "salida", quien: p?.nombre || `Padre de ${n}`, de: `${n}${sc ? " · " + sc : ""}`, f: x.respondida_en,
+    filas: [
+      { q: `¿Por qué ${n.split(" ")[0]} dejó las clases?`, tipo: "opcion", opciones: MOTIVOS, v: x.motivo },
+      { q: "¿Qué tan contento estaba con las clases?", tipo: "estrellas", v: x.satisfaccion },
+      { q: "¿Lo volvería a inscribir más adelante?", tipo: "opcion", opciones: Object.values(VOLVERIA), v: VOLVERIA[x.volveria] },
+      { q: "¿Algo más que nos quiera contar?", tipo: "abierta", v: x.comentario },
+    ] };
+}
+export function detalleSatisfaccion(x, c, data) {
+  const anon = !!c?.anonima; // en una encuesta anónima no se muestra quién contestó
+  const pregs = Array.isArray(c?.preguntas) && c.preguntas.length ? c.preguntas : PREGUNTAS_BASE;
+  const pn = (data.padres || []).find((y) => y.id === x.padre_id)?.nombre;
+  return { id: "f" + x.id, encuesta: `Satisfacción${c?.nombre ? " · " + c.nombre : ""}`, clase: "satisfaccion", anon,
+    quien: anon ? "Familia (encuesta anónima)" : pn || "Familia", de: anon ? "" : [x.alumnos, x.secciones].filter(Boolean).join(" · "), f: x.respondida_en,
+    filas: pregs.map((p) => ({ q: p.texto, tipo: p.tipo, opciones: p.opciones, v: x.respuestas?.[p.id] })) };
+}
+
 // ── Datos ──
 export function useNovedades(data) {
   const [d, setD] = useState(null); // null = cargando, false = falta activar en la BD
@@ -97,15 +121,7 @@ export function useNovedades(data) {
       const n = al[x.alumno_id]?.nombre || "un alumno";
       if (x.enviada_en) hechos.push({ f: x.enviada_en, tipo: "bajas", icon: Send, txt: <>Envió la encuesta de salida al padre de <b>{n}</b></> });
       if (x.respondida_en) {
-        const a = al[x.alumno_id];
-        const p = a && pad[a.padre_id];
-        const det = { id: "s" + x.id, encuesta: "Encuesta de salida", clase: "salida", quien: p?.nombre || `Padre de ${n}`, de: `${n}${sec(x.seccion_id || a?.seccion_id) ? " · " + sec(x.seccion_id || a?.seccion_id) : ""}`, f: x.respondida_en,
-          filas: [
-            { q: `¿Por qué ${n.split(" ")[0]} dejó las clases?`, tipo: "opcion", opciones: MOTIVOS, v: x.motivo },
-            { q: "¿Qué tan contento estaba con las clases?", tipo: "estrellas", v: x.satisfaccion },
-            { q: "¿Lo volvería a inscribir más adelante?", tipo: "opcion", opciones: Object.values(VOLVERIA), v: VOLVERIA[x.volveria] },
-            { q: "¿Algo más que nos quiera contar?", tipo: "abierta", v: x.comentario },
-          ] };
+        const det = detalleSalida(x, data);
         hechos.push({ f: x.respondida_en, tipo: "respuesta", icon: CheckCircle2, det, txt: <>El padre de <b>{n}</b> respondió la encuesta de salida{x.motivo ? <>: «{x.motivo}»</> : ""}</> });
       }
     });
@@ -115,12 +131,8 @@ export function useNovedades(data) {
       const n = pad[x.padre_id]?.nombre || "una familia";
       if (x.enviada_en) hechos.push({ f: x.enviada_en, tipo: "satisfaccion", icon: Send, txt: <>Envió la encuesta de satisfacción a <b>{n}</b>{x.alumnos ? ` (${x.alumnos})` : ""}</> });
       if (x.respondida_en) {
-        const c = camp[x.campana_id];
-        const anon = !!c?.anonima; // en una encuesta anónima no se muestra quién contestó
-        const pregs = Array.isArray(c?.preguntas) && c.preguntas.length ? c.preguntas : PREGUNTAS_BASE;
-        const det = { id: "f" + x.id, encuesta: `Satisfacción${c?.nombre ? " · " + c.nombre : ""}`, clase: "satisfaccion", anon,
-          quien: anon ? "Familia (encuesta anónima)" : pad[x.padre_id]?.nombre || "Familia", de: anon ? "" : [x.alumnos, x.secciones].filter(Boolean).join(" · "), f: x.respondida_en,
-          filas: pregs.map((p) => ({ q: p.texto, tipo: p.tipo, opciones: p.opciones, v: x.respuestas?.[p.id] })) };
+        const det = detalleSatisfaccion(x, camp[x.campana_id], data);
+        const anon = det.anon;
         hechos.push({ f: x.respondida_en, tipo: "respuesta", icon: Heart, det, txt: anon ? <>Una familia respondió la encuesta de satisfacción <i>(anónima)</i></> : <><b>{n}</b> respondió la encuesta de satisfacción</> });
       }
     });
@@ -199,9 +211,9 @@ export function FormularioRespuesta({ det, cabecera = true }) {
 }
 
 // Las respuestas de la semana, una a la vez con flechas (como Google Forms)
-function RespuestasSemana({ lista }) {
-  const [i, setI] = useState(0);
-  if (!lista.length) return <div className="mk-nov-lista"><div className="mk-nov-vacio">Ningún padre ha respondido en los últimos 7 días.</div></div>;
+export function VisorRespuestas({ lista, inicio = 0, vacio = "Ningún padre ha respondido en los últimos 7 días." }) {
+  const [i, setI] = useState(inicio);
+  if (!lista.length) return <div className="mk-nov-lista"><div className="mk-nov-vacio">{vacio}</div></div>;
   const k = Math.min(i, lista.length - 1);
   return (
     <>
@@ -217,6 +229,22 @@ function RespuestasSemana({ lista }) {
       </div>
       <FormularioRespuesta det={lista[k]} />
     </>
+  );
+}
+
+// Ventana con el visor (la usan Satisfacción y Alumnos dados de baja)
+export function VentanaRespuestas({ titulo = "Respuestas de los padres", lista, inicio, onCerrar }) {
+  useEffect(() => {
+    const k = (e) => { if (e.key === "Escape") onCerrar(); };
+    window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
+  }, [onCerrar]);
+  return (
+    <div className="dm-velo mk-gf-velo" onClick={onCerrar}>
+      <div className="dm-ventana mk-gf-ventana" role="dialog" aria-modal="true" aria-label={titulo} onClick={(e) => e.stopPropagation()}>
+        <div className="dm-v-cab"><h3>{titulo}</h3><button onClick={onCerrar} aria-label="Cerrar">✕</button></div>
+        <VisorRespuestas lista={lista} inicio={inicio} vacio="Todavía no hay respuestas." />
+      </div>
+    </div>
   );
 }
 
@@ -254,7 +282,7 @@ export function Novedades({ data, nov: novExt }) {
       {verResp && (
         <div className="mk-r-panel">
           <h3 className="mk-nov-h">Lo que contestaron esta semana</h3>
-          <RespuestasSemana lista={respuestasSemana} />
+          <VisorRespuestas lista={respuestasSemana} />
           <p className="mk-r-nota">Use las flechas o la lista para pasar de una familia a otra. Las respuestas más viejas se ven en «Lo que hizo {quien}» → Respuestas.</p>
         </div>
       )}
