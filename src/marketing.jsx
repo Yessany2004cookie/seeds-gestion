@@ -20,7 +20,7 @@ import { SelectorFondo } from "./fondo";
 import { MembreteEncuesta, PreguntaEncuesta, EncuestasDesercion, useEncuestas, reporteMatricula, linkWhatsApp } from "./desercion";
 import { DocenteApp } from "./docentes";
 import { qrPendiente } from "./marcasDocentes";
-import { LogOut, RefreshCw, GraduationCap, UserMinus, UserPlus, Smile, Plus, Bell, Menu as MenuIcon, ChevronLeft as AtrasIcon, Newspaper, Globe, FileBarChart } from "lucide-react";
+import { LogOut, RefreshCw, GraduationCap, UserMinus, UserPlus, Smile, Plus, Bell, Menu as MenuIcon, ChevronLeft as AtrasIcon, Newspaper, Globe, FileBarChart, MessageSquareText } from "lucide-react";
 import { Novedades, VentanaRespuestas, detalleSatisfaccion } from "./marketingNovedades";
 import { PaginaWeb } from "./paginaWeb";
 import { InformeEncuestas } from "./marketingInforme";
@@ -152,6 +152,7 @@ function Satisfaccion({ data, showToast }) {
   const s = useSatisfaccion();
   const [nueva, setNueva] = useState(false);
   const [abrirTextos, setAbrirTextos] = useState({});
+  const [verTodas, setVerTodas] = useState(false); // ventana con lo que contestó cada familia
   const camp = (s.campanas || []).find((c) => c.id === s.sel);
 
   if (s.campanas === null) return <p className="dm-nota">Cargando…</p>;
@@ -183,6 +184,7 @@ function Satisfaccion({ data, showToast }) {
             ) : <div className="rm-tit">{camp?.nombre || "Todavía no hay encuestas"}</div>}
           </div>
           <div className="dm-cab-der">
+            {camp && resp.length > 0 && <button className="dm-btn nar" onClick={() => setVerTodas(true)}><MessageSquareText size={15} />Ver respuestas ({resp.length})</button>}
             {camp && <BarraDescargas compacto showToast={showToast} reporte={() => reporteSatisfaccion(camp, s.filas, data)} />}
             {camp && <button className="dm-btn sec" onClick={cerrar}>{camp.cerrada ? "Volver a abrir" : "Cerrar encuesta"}</button>}
             <button className="dm-btn nar" onClick={() => setNueva(true)}><Plus size={15} />Nueva encuesta</button>
@@ -222,6 +224,7 @@ function Satisfaccion({ data, showToast }) {
         )}
       </div>
       <ListaEnvio data={data} camp={camp} filas={s.filas} recargar={s.cargarFilas} general={general} showToast={showToast} onNueva={() => setNueva(true)} />
+      {verTodas && camp && <VentanaRespuestas titulo="Lo que contestaron las familias" lista={[...resp].sort((a, b) => new Date(b.respondida_en) - new Date(a.respondida_en)).map((f) => detalleSatisfaccion(f, camp, data))} inicio={0} onCerrar={() => setVerTodas(false)} />}
       {nueva && <NuevaEncuesta onCerrar={() => setNueva(false)} showToast={showToast} onCreada={(id) => { setNueva(false); s.cargar(id); }} />}
     </>
   );

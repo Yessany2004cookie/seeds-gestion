@@ -18,7 +18,8 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { supabase } from "./supabaseClient";
 import { BarraDescargas } from "./documentoFormal";
-import { AlertTriangle, ThumbsUp, Lightbulb, Users, GraduationCap, UserMinus, ClipboardList, Save, Sparkles, BarChart3 } from "lucide-react";
+import { AlertTriangle, ThumbsUp, Lightbulb, Users, GraduationCap, UserMinus, ClipboardList, Save, Sparkles, BarChart3, MessageSquareText } from "lucide-react";
+import { VentanaRespuestas, detalleSatisfaccion } from "./marketingNovedades";
 import "./resumenMes.css";
 import "./desercion.css";
 import "./marketing.css";
@@ -476,6 +477,7 @@ export function InformeEncuestas({ data, showToast }) {
   const s = useInforme(data);
   const [pest, setPest] = useState("resumen");
   const [detalle, setDetalle] = useState(false);
+  const [verResp, setVerResp] = useState(false); // ventana con lo que contestó cada familia
   const camp = (s.campanas || []).find((c) => c.id === s.sel);
   const r = useMemo(() => (camp ? armar(data, camp, s.filas, s.maestros) : null), [data, camp, s.filas, s.maestros]);
   const bajasSec = useMemo(() => (r ? resumenBajas(s.bajas, data, r.nomSec) : []), [s.bajas, data, r]);
@@ -485,6 +487,7 @@ export function InformeEncuestas({ data, showToast }) {
   if (!camp) return <div className="rm dm"><div className="rm-cuerpo"><p className="dm-nota" style={{ marginTop: 0 }}>Todavía no hay encuestas de satisfacción. Cree una en «Satisfacción de la escuela» y aquí saldrá su informe.</p></div></div>;
   const e = r.escuela;
   const npsColor = !e.nps ? "var(--rm-suave)" : e.nps.valor >= 30 ? "var(--rm-verde)" : e.nps.valor >= 0 ? "var(--rm-ambar)" : "var(--rm-rojo)";
+  const respondidas = s.filas.filter((f) => f.respondida_en).sort((a, b) => new Date(b.respondida_en) - new Date(a.respondida_en));
   const props = { campId: camp.id, notas: s.notas, recargar: s.cargarNotas, showToast };
 
   return (
@@ -499,7 +502,10 @@ export function InformeEncuestas({ data, showToast }) {
               </select>
             ) : <div className="rm-tit">{camp.nombre}</div>}
           </div>
-          <div className="dm-cab-der"><BarraDescargas compacto showToast={showToast} reporte={() => reporteInforme(camp, r, bajasSec, s.notas, s.ia, s.filas)} /></div>
+          <div className="dm-cab-der">
+            {respondidas.length > 0 && <button className="dm-btn nar" onClick={() => setVerResp(true)}><MessageSquareText size={15} />Ver respuestas ({respondidas.length})</button>}
+            <BarraDescargas compacto showToast={showToast} reporte={() => reporteInforme(camp, r, bajasSec, s.notas, s.ia, s.filas)} />
+          </div>
         </div>
         <div className="rm-cuerpo">
           <div className="rm-fila mk-fila4">
@@ -579,6 +585,7 @@ export function InformeEncuestas({ data, showToast }) {
         </div></div>
       )}
       </>}
+      {verResp && <VentanaRespuestas titulo="Lo que contestaron las familias" lista={respondidas.map((f) => detalleSatisfaccion(f, camp, data))} inicio={0} onCerrar={() => setVerResp(false)} />}
     </div>
   );
 }
