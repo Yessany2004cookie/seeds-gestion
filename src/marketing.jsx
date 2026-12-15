@@ -21,7 +21,7 @@ import { MembreteEncuesta, PreguntaEncuesta, EncuestasDesercion, useEncuestas, r
 import { DocenteApp } from "./docentes";
 import { qrPendiente } from "./marcasDocentes";
 import { LogOut, RefreshCw, GraduationCap, UserMinus, UserPlus, Smile, Plus, Bell, Menu as MenuIcon, ChevronLeft as AtrasIcon, Newspaper, Globe } from "lucide-react";
-import { Novedades } from "./marketingNovedades";
+import { Novedades, VentanaRespuestas, detalleSatisfaccion } from "./marketingNovedades";
 import { PaginaWeb } from "./paginaWeb";
 import { Avisos, Bienvenida, useMarketingDatos, nuevosSinBienvenida, DIAS_ENCUESTA_GENERAL } from "./marketingAvisos";
 import "./resumenMes.css";
@@ -231,6 +231,7 @@ function ListaEnvio({ data, camp, filas, recargar, general, showToast, onNueva }
   const [filtro, setFiltro] = useState("todas");
   const [sec, setSec] = useState("");
   const [buscar, setBuscar] = useState("");
+  const [ver, setVer] = useState(null); // id de la fila de respuesta que se está viendo
   const activos = useMemo(() => data.alumnos.filter((a) => a.estado === "activo"), [data.alumnos]);
   const filaDe = (a) => filas.find((f) => f.padre_id === a.padre_id);
   const padre = (id) => data.padres.find((p) => p.id === id);
@@ -257,6 +258,10 @@ function ListaEnvio({ data, camp, filas, recargar, general, showToast, onNueva }
     .map((g) => ({ ...g, todos: activos.filter((a) => (a.seccion_id || "_") === g.id) }))
     .filter((g) => g.todos.length);
   const cuenta = (v) => activos.filter((a) => v === "todas" || estado(filaDe(a)) === v).length;
+
+  // Para el visor tipo Google Forms: las familias que respondieron, en el orden de la lista
+  const respondidas = [];
+  grupos.forEach((g) => g.todos.filter(pasa).forEach((a) => { const f = filaDe(a); if (f?.respondida_en && !respondidas.includes(f)) respondidas.push(f); }));
 
   const marcar = async (f) => {
     await supabase.from("satisfaccion_respuestas").update({ enviada_en: new Date().toISOString() }).eq("id", f.id);
@@ -295,9 +300,9 @@ function ListaEnvio({ data, camp, filas, recargar, general, showToast, onNueva }
                       <tr key={a.id}>
                         <td><b>{a.nombre}</b></td>
                         <td>{p?.nombre || "—"}{p?.telefono && <div className="dm-sub">{p.telefono}</div>}</td>
-                        <td>{!camp ? <span className="dm-sub">—</span> : !f ? <span className="dm-sub">Preparando enlace…</span> : f.respondida_en ? <span className="mk-ok">Respondió {fechaC(f.respondida_en)}</span> : f.enviada_en ? <span className="dm-pend">Enviada {fechaC(f.enviada_en)}</span> : <span className="dm-sub">Sin enviar</span>}</td>
+                        <td>{!camp ? <span className="dm-sub">—</span> : !f ? <span className="dm-sub">Preparando enlace…</span> : f.respondida_en ? <button className="mk-ok mk-ok-btn" onClick={() => setVer(f.id)}>Respondió {fechaC(f.respondida_en)}</button> : f.enviada_en ? <span className="dm-pend">Enviada {fechaC(f.enviada_en)}</span> : <span className="dm-sub">Sin enviar</span>}</td>
                         {camp && <td className="n">{camp.anonima ? (f?.respondida_en ? "✓" : "—") : g1 ? "★".repeat(g1) : "—"}</td>}
-                        <td className="mk-acc">{camp && f && !f.respondida_en && !camp.cerrada && (p?.telefono
+                        <td className="mk-acc">{camp && f?.respondida_en && <button className="dm-btn sec chico" onClick={() => setVer(f.id)}>Ver respuestas</button>}{camp && f && !f.respondida_en && !camp.cerrada && (p?.telefono
                           ? <a className="dm-btn wa chico" href={linkWhatsApp(p.telefono, mensajeSatisfaccion(p.nombre, f.token))} target="_blank" rel="noreferrer" onClick={() => marcar(f)}>{f.enviada_en ? "Reenviar" : "Enviar por WhatsApp"}</a>
                           : <button className="dm-btn sec chico" onClick={async () => { try { await navigator.clipboard.writeText(mensajeSatisfaccion(p?.nombre, f.token)); await marcar(f); showToast("✓ Mensaje copiado (el padre no tiene teléfono guardado)"); } catch { /* sin portapapeles */ } }}>Copiar enlace</button>)}</td>
                       </tr>
@@ -310,6 +315,11 @@ function ListaEnvio({ data, camp, filas, recargar, general, showToast, onNueva }
         })}
         {!grupos.some((g) => g.todos.some(pasa)) && <p className="dm-nota">No hay alumnos con ese filtro.</p>}
       </div>
+      {ver && (() => {
+        const lista = respondidas.map((f) => detalleSatisfaccion(f, camp, data));
+        const k = Math.max(0, respondidas.findIndex((f) => f.id === ver));
+        return <VentanaRespuestas key={ver} titulo="Lo que contestaron las familias" lista={lista} inicio={k} onCerrar={() => setVer(null)} />;
+      })()}
     </div>
   );
 }
