@@ -13,7 +13,7 @@ import { useModulos } from "./modulos";
 import { useMarca } from "./marca";
 import "./navegacion.css";
 import "./inicioSoft.css";
-import { MarcarEntradaSalida, AdminMarcas, VentanaMarcar } from "./marcasDocentes";
+import { MarcarEntradaSalida, VentanaMarcar } from "./marcasDocentes";
 
 // Pestañas del portal docente (administración puede cambiarles el nombre en Sistema y respaldos)
 export const PESTANAS_DOCENTE = [
@@ -740,7 +740,6 @@ export function AdminDocentesPage({ data, showToast }) {
   const modulos = useModulos(true);
   const TABS = [
     { id: "solicitudes", label: "📥 Solicitudes", modulo: "solicitudes" },
-    { id: "marcas", label: "🕘 Entrada y salida", modulo: "marcas" },
     { id: "asistencia", label: "✅ Asistencia", modulo: "asistencia" },
     { id: "reflections", label: "💬 Reflections", modulo: "reflections" },
     { id: "reportes", label: "📋 Check list de clase", modulo: "reflections" },
@@ -754,7 +753,6 @@ export function AdminDocentesPage({ data, showToast }) {
       {TABS.map((t) => <button key={t.id} onClick={() => setTab(t.id)} style={tBtn(tabVisible === t.id)}>{t.label}</button>)}
     </div>
     {tabVisible === "solicitudes" && <AdminSolicitudes {...props} />}
-    {tabVisible === "marcas" && <AdminMarcas data={data} showToast={showToast} />}
     {tabVisible === "asistencia" && <AdminAsistencia {...props} />}
     {tabVisible === "reflections" && <AdminReflections {...props} />}
     {tabVisible === "reportes" && <AdminChecklist {...props} />}

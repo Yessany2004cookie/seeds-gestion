@@ -4,16 +4,15 @@
 //    la ubicación y la base de datos (función marcar_docente) revisa que esté
 //    dentro del radio de una sede. La hora es la del servidor, no la del
 //    teléfono, así que no se puede adelantar ni atrasar.
-//  - Administración (Gestión curricular → Entrada y salida): guarda la
-//    ubicación de cada sede y ve las marcas del mes por docente, con horas,
-//    en pantalla, Excel y PDF.
+//  - Administración (Recursos humanos): en «Ubicación y código QR» guarda la
+//    ubicación de cada sede y el cartel QR; en «Entrada y salida» ve las
+//    gráficas del mes (rrhh.jsx) y debajo el detalle de cada marca.
 //  SQL: supabase/marcas_docentes.sql
 // ════════════════════════════════════════════════════════════
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { supabase } from "./supabaseClient";
 import { card, input, btnO, label } from "./estilo";
-import { BarraDescargas } from "./documentoFormal";
-import { MapPin, LogIn, LogOut, RefreshCw, Crosshair, Trash2, Printer, Download } from "lucide-react";
+import { MapPin, LogIn, LogOut, Crosshair, Trash2, Printer, Download } from "lucide-react";
 import { useMarca } from "./marca";
 import "./marcas.css";
 
@@ -300,30 +299,26 @@ ol{text-align:left;display:inline-block;font-size:16px;line-height:1.8;margin:22
 // ════════════════════════════════════════════════════════════
 //  ADMINISTRACIÓN
 // ════════════════════════════════════════════════════════════
-export function AdminMarcas({ data, showToast }) {
+// Ubicación de cada sede y cartel QR: solo administración (Recursos humanos →
+// Ubicación y código QR). La cuenta rrhh es de solo lectura y no lo ve.
+function useSedes() {
   const [sedes, setSedes] = useState([]);
-  const [mes, setMes] = useState(mesHN());
-  const [mid, setMid] = useState("");
-  const [marcas, setMarcas] = useState([]);
   const [falta, setFalta] = useState(false);
-  const [ubicando, setUbicando] = useState("");
-  const maestros = useMemo(() => [...data.maestros].sort((a, b) => a.nombre.localeCompare(b.nombre)), [data.maestros]);
-  const nombre = (id) => data.maestros.find((m) => m.id === id)?.nombre || "—";
-  const nombreSede = (id) => sedes.find((s) => s.id === id)?.nombre || "—";
-
   const cargarSedes = useCallback(async () => {
     const { data: d, error } = await supabase.from("sucursales").select("id,nombre,activa,lat,lng,radio_m").order("nombre");
     if (error) { if (/lat|radio_m/.test(error.message)) setFalta(true); return; }
     setSedes((d || []).filter((s) => s.activa !== false));
   }, []);
-  const cargarMarcas = useCallback(async () => {
-    const { data: d, error } = await supabase.from("marcas_docentes").select("*").gte("fecha", mes + "-01").lte("fecha", finMes(mes)).order("marcado_at").limit(10000);
-    if (error) { if (/does not exist|Could not find|schema cache/i.test(error.message)) setFalta(true); else showToast("Error: " + error.message, "error"); return; }
-    setMarcas(d || []);
-  }, [mes]);
   useEffect(() => { cargarSedes(); }, [cargarSedes]);
-  useEffect(() => { cargarMarcas(); }, [cargarMarcas]);
+  return { sedes, falta, setFalta, cargarSedes };
+}
+const AvisoFaltaMarcas = () => <div style={{ ...card, background: "#FFF7ED", border: "1px solid #FDBA74", fontSize: 13, color: "#7C2D12" }}>
+  ⚠ Falta activar <b>Entrada y salida</b> en la base de datos (una sola vez): pegue el script <code>supabase/marcas_docentes.sql</code> en Supabase → SQL Editor → Run, y recargue la página.
+</div>;
 
+export function AjustesMarcas({ showToast }) {
+  const { sedes, falta, cargarSedes } = useSedes();
+  const [ubicando, setUbicando] = useState("");
   const guardarSede = async (s, cambios, ok) => {
     const { error } = await supabase.from("sucursales").update(cambios).eq("id", s.id);
     if (error) { showToast("No se pudo guardar: " + error.message, "error"); return; }
@@ -338,33 +333,7 @@ export function AdminMarcas({ data, showToast }) {
     } catch (e) { showToast(e.message, "error"); }
     setUbicando("");
   };
-
-  const filas = useMemo(() => turnos(marcas.filter((m) => !mid || m.maestro_id === mid)), [marcas, mid]);
-  const resumen = useMemo(() => {
-    const r = new Map();
-    filas.forEach((t) => {
-      const x = r.get(t.maestro_id) || { id: t.maestro_id, dias: new Set(), min: 0, sinSalida: 0, ultima: "" };
-      x.dias.add(t.fecha); x.min += t.min || 0; if (!t.salida) x.sinSalida++; if (t.fecha > x.ultima) x.ultima = t.fecha;
-      r.set(t.maestro_id, x);
-    });
-    return [...r.values()].sort((a, b) => nombre(a.id).localeCompare(nombre(b.id)));
-  }, [filas]);
-
-  const reporte = () => ({
-    titulo: "Entrada y salida de docentes", periodo: mesTxt(mes).replace(/^./, (c) => c.toUpperCase()), modulo: "Gestión curricular", moneda: false,
-    hojas: [
-      { nombre: "Resumen", titulo: "Resumen por docente", columnas: [{ t: "Docente" }, { t: "Días", ent: true, ancho: 70 }, { t: "Tiempo en la escuela", ancho: 130 }, { t: "Días sin salida", ent: true, ancho: 100 }],
-        filas: resumen.map((x) => ({ c: [nombre(x.id), x.dias.size, duracion(x.min), x.sinSalida] })),
-        pie: "Tiempo = suma de cada entrada con su salida. Los turnos sin salida no suman tiempo." },
-      { nombre: "Detalle", titulo: "Detalle de marcas", columnas: [{ t: "Fecha", ancho: 90 }, { t: "Docente" }, { t: "Entrada", ancho: 80 }, { t: "Salida", ancho: 80 }, { t: "Tiempo", ancho: 90 }, { t: "Sede", ancho: 110 }],
-        filas: filas.slice().reverse().map((t) => ({ c: [t.fecha.split("-").reverse().join("/"), nombre(t.maestro_id), hora(t.entrada?.marcado_at), t.salida ? hora(t.salida.marcado_at) : "sin salida", duracion(t.min), nombreSede(t.sucursal_id)] })) },
-    ],
-  });
-
-  if (falta) return <div style={{ ...card, background: "#FFF7ED", border: "1px solid #FDBA74", fontSize: 13, color: "#7C2D12" }}>
-    ⚠ Falta activar <b>Entrada y salida</b> en la base de datos (una sola vez): pegue el script <code>supabase/marcas_docentes.sql</code> en Supabase → SQL Editor → Run, y recargue la página.
-  </div>;
-
+  if (falta) return <AvisoFaltaMarcas />;
   const sinUbicacion = sedes.filter((s) => s.lat == null);
   return (<div>
     <div style={card}>
@@ -387,46 +356,45 @@ export function AdminMarcas({ data, showToast }) {
       {sedes.length > 0 && sinUbicacion.length === sedes.length && <div className="mc-aviso" style={{ marginTop: 10 }}>Mientras no haya ninguna ubicación guardada, nadie puede marcar.</div>}
     </div>
     <CartelQR showToast={showToast} />
+  </div>);
+}
 
-    <div style={{ display: "flex", gap: 8, alignItems: "flex-end", flexWrap: "wrap", marginBottom: 12 }}>
-      <div><label style={label}>Mes</label><input type="month" value={mes} max={mesHN()} onChange={(e) => e.target.value && setMes(e.target.value)} style={{ ...input, width: 170 }} /></div>
+// Detalle de cada marca (hora, a cuántos metros de la escuela y sede), para
+// administración, debajo de las gráficas de Recursos humanos → Entrada y salida.
+export function DetalleMarcas({ data, mes, showToast }) {
+  const { sedes, falta, setFalta } = useSedes();
+  const [mid, setMid] = useState("");
+  const [marcas, setMarcas] = useState([]);
+  const maestros = useMemo(() => [...(data?.maestros || [])].sort((a, b) => a.nombre.localeCompare(b.nombre)), [data]);
+  const nombre = (id) => maestros.find((m) => m.id === id)?.nombre || "—";
+  const nombreSede = (id) => sedes.find((s) => s.id === id)?.nombre || "—";
+  const cargarMarcas = useCallback(async () => {
+    const { data: d, error } = await supabase.from("marcas_docentes").select("*").gte("fecha", mes + "-01").lte("fecha", finMes(mes)).order("marcado_at").limit(10000);
+    if (error) { if (/does not exist|Could not find|schema cache/i.test(error.message)) setFalta(true); else showToast("Error: " + error.message, "error"); return; }
+    setMarcas(d || []);
+  }, [mes]);
+  useEffect(() => { cargarMarcas(); }, [cargarMarcas]);
+  const filas = useMemo(() => turnos(marcas.filter((m) => !mid || m.maestro_id === mid)), [marcas, mid]);
+  if (falta) return null;
+  return (<div style={card}>
+    <div style={{ display: "flex", gap: 10, alignItems: "flex-end", flexWrap: "wrap", marginBottom: 10 }}>
+      <h3 style={{ fontSize: 15, fontWeight: 600, margin: 0, flex: 1, minWidth: 180 }}>Detalle de marcas · {mesTxt(mes)}</h3>
       <div><label style={label}>Docente</label>
         <select value={mid} onChange={(e) => setMid(e.target.value)} style={{ ...input, width: 240, cursor: "pointer" }}>
           <option value="">Todos</option>{maestros.map((m) => <option key={m.id} value={m.id}>{m.nombre}</option>)}
         </select></div>
-      <button type="button" onClick={cargarMarcas} style={btnO}><RefreshCw size={13} />Actualizar</button>
-      <span style={{ flex: 1 }} />
-      <BarraDescargas reporte={reporte} showToast={showToast} />
     </div>
-
-    <div style={card}>
-      <h3 style={{ fontSize: 15, fontWeight: 600, margin: "0 0 10px" }}>Resumen de {mesTxt(mes)}</h3>
-      {resumen.length === 0 ? <p style={{ fontSize: 13, color: "#94A3B8", margin: 0 }}>No hay marcas en este mes.</p> : (
-        <div style={{ overflowX: "auto" }}><table className="mc-tabla">
-          <thead><tr><th>Docente</th><th style={{ textAlign: "right" }}>Días</th><th style={{ textAlign: "right" }}>Tiempo en la escuela</th><th style={{ textAlign: "right" }}>Sin salida</th></tr></thead>
-          <tbody>{resumen.map((x) => <tr key={x.id} onClick={() => setMid(x.id)} style={{ cursor: "pointer" }}>
-            <td><b>{nombre(x.id)}</b></td><td className="mc-cifra" style={{ textAlign: "right" }}>{x.dias.size}</td>
-            <td className="mc-cifra" style={{ textAlign: "right" }}>{duracion(x.min)}</td>
-            <td className="mc-cifra" style={{ textAlign: "right", color: x.sinSalida ? "#A33A3A" : undefined }}>{x.sinSalida || "—"}</td>
-          </tr>)}</tbody>
-        </table></div>
-      )}
-    </div>
-
-    <div style={card}>
-      <h3 style={{ fontSize: 15, fontWeight: 600, margin: "0 0 10px" }}>Detalle{mid ? ` · ${nombre(mid)}` : ""}</h3>
-      {filas.length === 0 ? <p style={{ fontSize: 13, color: "#94A3B8", margin: 0 }}>Sin marcas.</p> : (
-        <div style={{ overflowX: "auto" }}><table className="mc-tabla">
-          <thead><tr><th>Día</th>{!mid && <th>Docente</th>}<th>Entrada</th><th>Salida</th><th style={{ textAlign: "right" }}>Tiempo</th><th>Sede</th></tr></thead>
-          <tbody>{filas.map((t, i) => { const e = t.entrada, s = t.salida; const lugar = (m) => m && <a href={mapa(m.lat, m.lng)} target="_blank" rel="noreferrer" className="mc-dist" title={`Precisión ±${m.precision_m ?? "?"} m`}>a {m.distancia_m} m</a>; return <tr key={i}>
-            <td>{fechaTxt(t.fecha)}</td>{!mid && <td>{nombre(t.maestro_id)}</td>}
-            <td>{hora(e?.marcado_at)} {lugar(e)}</td>
-            <td>{s ? <>{hora(s.marcado_at)} {lugar(s)}</> : <em className="mc-pend">sin salida</em>}</td>
-            <td className="mc-cifra" style={{ textAlign: "right" }}>{duracion(t.min)}</td>
-            <td>{nombreSede(t.sucursal_id)}</td>
-          </tr>; })}</tbody>
-        </table></div>
-      )}
-    </div>
+    {filas.length === 0 ? <p style={{ fontSize: 13, color: "#94A3B8", margin: 0 }}>Sin marcas.</p> : (
+      <div style={{ overflowX: "auto" }}><table className="mc-tabla">
+        <thead><tr><th>Día</th>{!mid && <th>Docente</th>}<th>Entrada</th><th>Salida</th><th style={{ textAlign: "right" }}>Tiempo</th><th>Sede</th></tr></thead>
+        <tbody>{filas.slice().reverse().map((t, i) => { const e = t.entrada, s = t.salida; const lugar = (m) => m && <a href={mapa(m.lat, m.lng)} target="_blank" rel="noreferrer" className="mc-dist" title={`Precisión ±${m.precision_m ?? "?"} m`}>a {m.distancia_m} m</a>; return <tr key={i}>
+          <td>{fechaTxt(t.fecha)}</td>{!mid && <td>{nombre(t.maestro_id)}</td>}
+          <td>{hora(e?.marcado_at)} {lugar(e)}</td>
+          <td>{s ? <>{hora(s.marcado_at)} {lugar(s)}</> : <em className="mc-pend">sin salida</em>}</td>
+          <td className="mc-cifra" style={{ textAlign: "right" }}>{duracion(t.min)}</td>
+          <td>{nombreSede(t.sucursal_id)}</td>
+        </tr>; })}</tbody>
+      </table></div>
+    )}
   </div>);
 }

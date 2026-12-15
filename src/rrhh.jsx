@@ -18,7 +18,7 @@ import { BarraDescargas } from "./documentoFormal";
 import { useMarca } from "./marca";
 import { SelectorFondo } from "./fondo";
 import { DocenteApp } from "./docentes";
-import { turnos, duracion, qrPendiente } from "./marcasDocentes";
+import { turnos, duracion, qrPendiente, DetalleMarcas } from "./marcasDocentes";
 import { LogOut, RefreshCw, GraduationCap, Clock, ClipboardCheck, Heart, Menu as MenuIcon, ChevronLeft as AtrasIcon, Eye } from "lucide-react";
 import "./inicioSoft.css";
 import "./rrhh.css";
@@ -458,13 +458,16 @@ export const PAGINAS_RRHH = [
   { id: "marketing", label: "Resultados de Marketing", icon: Heart },
 ];
 
-export function RecursosHumanosPanel({ showToast, tab: tabExt }) {
+// admin: datos de la escuela (solo administración); agrega el detalle de cada
+// marca debajo de Entrada y salida. La cuenta rrhh no lo pasa.
+export function RecursosHumanosPanel({ showToast, tab: tabExt, admin }) {
   const [tabInt, setTabInt] = useState("marcas");
   const [mes, setMes] = useState(mesHN());
   const tab = tabExt || tabInt;
   return <div className="rh">
     {!tabExt && <div className="rh-tabs" role="tablist">{PAGINAS_RRHH.map((p) => { const I = p.icon; return <button key={p.id} type="button" role="tab" aria-selected={tab === p.id} className={"rh-tab" + (tab === p.id ? " on" : "")} onClick={() => setTabInt(p.id)}><I size={15} />{p.label}</button>; })}</div>}
     {tab === "marcas" && <TabMarcas mes={mes} setMes={setMes} showToast={showToast} />}
+    {tab === "marcas" && admin && <DetalleMarcas data={admin} mes={mes} showToast={showToast} />}
     {tab === "lista" && <TabLista mes={mes} setMes={setMes} showToast={showToast} />}
     {tab === "marketing" && <TabMarketing showToast={showToast} />}
   </div>;
