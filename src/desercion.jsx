@@ -20,6 +20,7 @@ import { supabase } from "./supabaseClient";
 import { LOGO_SEEDS } from "./logo";
 import { BarraDescargas } from "./documentoFormal";
 import { useMarca } from "./marca";
+import { VentanaRespuestas, detalleSalida } from "./marketingNovedades";
 import "./resumenMes.css";
 import "./desercion.css";
 
@@ -218,6 +219,7 @@ export function EncuestasDesercion({ data, filterSec, encuestas, abiertoInicial 
   const { lista, recargar } = encuestas;
   const [abierto, setAbierto] = useState(!!abiertoInicial);
   const [enviar, setEnviar] = useState(null);
+  const [ver, setVer] = useState(null); // encuesta respondida que se está viendo
   if (lista === null) return null;
   if (lista === false) {
     return <div className="rm dm"><div className="rm-cuerpo"><div className="rm-frase ambar">Falta activar las encuestas de deserción en la base de datos (archivo supabase/desercion_encuestas.sql).</div></div></div>;
@@ -265,11 +267,11 @@ export function EncuestasDesercion({ data, filterSec, encuestas, abiertoInicial 
                         <td><b>{a?.nombre || "—"}</b>{p && <div className="dm-sub">{p.nombre}</div>}</td>
                         <td>{s?.nombre.trim() || "—"}</td>
                         <td>{fecha(e.fecha_baja)}</td>
-                        <td>{e.respondida_en ? e.motivo : <span className="dm-pend">{e.enviada_en ? "Enviada " + fecha(e.enviada_en) : "Sin enviar"}</span>}</td>
+                        <td>{e.respondida_en ? <button className="mk-ok-btn dm-motivo-btn" onClick={() => setVer(e.id)}>{e.motivo}</button> : <span className="dm-pend">{e.enviada_en ? "Enviada " + fecha(e.enviada_en) : "Sin enviar"}</span>}</td>
                         <td className="n">{e.satisfaccion ? "★".repeat(e.satisfaccion) : "—"}</td>
                         <td>{volv[e.volveria] || "—"}</td>
                         <td className="dm-com">{e.comentario || "—"}</td>
-                        <td>{!e.respondida_en && a && <button className="dm-btn sec chico" onClick={() => setEnviar({ e, a, p })}>{e.enviada_en ? "Reenviar" : "Enviar"}</button>}</td>
+                        <td>{e.respondida_en && <button className="dm-btn sec chico" onClick={() => setVer(e.id)}>Ver respuestas</button>}{!e.respondida_en && a && <button className="dm-btn sec chico" onClick={() => setEnviar({ e, a, p })}>{e.enviada_en ? "Reenviar" : "Enviar"}</button>}</td>
                       </tr>
                     );
                   })}
@@ -279,6 +281,7 @@ export function EncuestasDesercion({ data, filterSec, encuestas, abiertoInicial 
           )}
         </div>
       )}
+      {ver && <VentanaRespuestas key={ver} titulo="Encuestas de salida" lista={resp.map((e) => detalleSalida(e, data))} inicio={Math.max(0, resp.findIndex((e) => e.id === ver))} onCerrar={() => setVer(null)} />}
       {enviar && <EnviarEncuesta alumno={enviar.a} padre={enviar.p} encuesta={enviar.e} onCerrar={() => setEnviar(null)} onEnviada={recargar} />}
     </div>
   );
