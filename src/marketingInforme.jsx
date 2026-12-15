@@ -12,7 +12,12 @@
 //    recomendaciones automáticas (reglas de abajo) + una nota escrita que
 //    queda guardada (tabla informe_encuestas_notas).
 //  - Bloque aparte con las encuestas de salida de los alumnos dados de baja.
-// Descarga en Excel y PDF con el formato de reportes.
+// Arriba va el resumen para los dueños (16-dic-2026, la usuaria pidió algo que
+// se lea rápido): lo que dice la IA, gráficas, lo que hay que atender,
+// comentarios de los padres para prestar atención y lo que sí funciona. Las
+// cifras completas quedan en «Ver el detalle completo».
+// Descarga en Excel y PDF con el formato de reportes (el PDF solo lleva el
+// resumen; el Excel también las hojas de detalle).
 // BD: supabase/informe_encuestas.sql (notas + informe_maestros()).
 // ════════════════════════════════════════════════════════════
 import { useState, useEffect, useMemo, useCallback } from "react";
@@ -24,6 +29,8 @@ import "./resumenMes.css";
 import "./desercion.css";
 import "./marketing.css";
 import "./alertasFinanzas.css";
+import "./inicioSoft.css";
+import "./rrhh.css";
 import "./marketingInforme.css";
 
 // ── Reglas ──
@@ -252,13 +259,120 @@ export function datosParaIA(camp, filas, bajas, data, r) {
 }
 
 const NIVEL = { urgente: ["rojo", "Urgente"], atencion: ["ambar", "Atención"] };
+const ORDEN_NIVEL = { urgente: 0, atencion: 1 };
+const BIEN_RE = /^(todo|hasta (el|ahora)|muy|excelente|gracias|muchas gracias|muy agradecid|estoy (muy |mas que )?agradecid|felicit)|todo (esta|está|va) (muy |super |súper )?bien|sin comentarios/;
 
-function AnalisisIA({ camp, filas, bajas, data, r, ia, setIa, showToast }) {
+// Nombres de familia en lugar de los códigos F1, F2… que usa la IA
+function nombresIA(ia, filas, r) {
+  const nombre = (c) => { const f = filas.find((x) => x.id === ia?.familias?.[c]); return f ? r.familia(f) : c; };
+  return { nombre, conNombres: (t) => String(t || "").replace(/\bF(\d+)\b/g, (m) => nombre(m)) };
+}
+
+// Comentarios escritos que piden algo o se quejan (no los de solo agradecer),
+// primero los de familias en alerta y los de calificación más baja.
+export function comentariosAtencion(camp, filas, r) {
+  const pregs = camp?.preguntas || [];
+  const abiertas = pregs.filter((p) => p.tipo === "abierta");
+  const pGusta = abiertas.find((p) => p.id === "gusta") || abiertas[0];
+  const pSigue = pregs.find((p) => p.id === "continuara");
+  const lista = [];
+  filas.filter((f) => f.respondida_en && f.respuestas).forEach((f) => {
+    abiertas.filter((p) => p !== pGusta).forEach((p) => {
+      const t = String(f.respuestas[p.id] || "").trim();
+      if (!esTexto(t) || BIEN_RE.test(norm(t))) return;
+      const ids = r.secDe.get(f.id) || [];
+      const sigue = pSigue ? f.respuestas[pSigue.id] : "";
+      lista.push({ texto: t, pregunta: p.id === "mejorar" ? "Qué mejorar" : "Comentario", familia: r.familia(f), seccion: ids.map(r.nomSec).join(", ") || "Sin sección", general: Number(f.respuestas.general) || null, sigue, alerta: RESPUESTAS_RIESGO.includes(sigue) });
+    });
+  });
+  return lista.sort((a, b) => (b.alerta - a.alerta) || ((a.general || 5) - (b.general || 5)));
+}
+
+// Datos de las gráficas (los mismos para pantalla, Excel y PDF)
+const TONO_ASP = (p) => (p == null ? "neutro" : p < BAJO ? "mal" : p >= ALTO ? "bien" : "parcial");
+const COLOR = { bien: "#2F6B4F", mal: "#A33A3A", parcial: "#E9A26F", neutro: "#9AA4B2", ing: "#D9641E" };
+export function datosGraficas(r) {
+  const e = r.escuela;
+  const cuenta = (o) => e.sigue.find(([x]) => x === o)?.[1] || 0;
+  const inscripcion = [
+    { etiqueta: "Sí se inscriben", valor: cuenta("Sí"), tono: "bien" },
+    { etiqueta: "Aún no saben", valor: cuenta("Aún no sé"), tono: "parcial" },
+    { etiqueta: "No se inscriben", valor: cuenta("No"), tono: "mal" },
+  ];
+  const recomiendan = e.nps ? [
+    { etiqueta: "Sí la recomiendan (9-10)", valor: e.nps.pro, tono: "bien" },
+    { etiqueta: "Neutrales (7-8)", valor: e.nps.pas, tono: "neutro" },
+    { etiqueta: "No la recomiendan (0-6)", valor: e.nps.det, tono: "mal" },
+  ] : [];
+  const aspectos = e.aspectos.filter((a) => a.prom != null).map((a) => ({ etiqueta: a.nombre, valor: a.prom, tono: TONO_ASP(a.prom) }));
+  const secciones = r.secciones.filter((g) => g.a.n > 0).map((g) => ({ etiqueta: g.nombre, valor: g.a.general?.prom ?? null, tono: TONO_ASP(g.a.general?.prom), n: g.a.n, total: g.a.total, desertores: g.a.desertores.length, maestras: g.maestras }))
+    .sort((a, b) => (a.valor ?? 9) - (b.valor ?? 9));
+  return { inscripcion, recomiendan, aspectos, secciones };
+}
+
+// ── Gráficas en HTML simple (mismas clases que Recursos humanos) ──
+function Barras({ filas, max, formato = (v) => v, extra }) {
+  if (!filas.length) return <p className="rh-vacio">Sin datos todavía.</p>;
+  const tope = max || Math.max(1, ...filas.map((f) => f.valor || 0));
+  return <div className="rh-barras" role="list">
+    {filas.map((f, i) => <div key={i} className="rh-barra-fila" role="listitem" title={`${f.etiqueta}: ${f.valor == null ? "—" : formato(f.valor)}`}>
+      <span className="rh-barra-etq">{f.etiqueta}{extra && extra(f)}</span>
+      <span className="rh-barra-pista"><span className={"rh-barra rh-" + (f.tono || "ing")} style={{ width: Math.max(0, Math.min(100, ((f.valor || 0) / tope) * 100)) + "%" }} /></span>
+      <span className="rh-barra-val">{f.valor == null ? "—" : formato(f.valor)}</span>
+    </div>)}
+  </div>;
+}
+function Partes({ partes }) {
+  const total = partes.reduce((a, p) => a + p.valor, 0);
+  if (!total) return <p className="rh-vacio">Sin respuestas todavía.</p>;
+  return <div>
+    <div className="rh-partes">{partes.filter((p) => p.valor).map((p) => <span key={p.etiqueta} className={"rh-parte rh-" + p.tono} style={{ flexGrow: p.valor }} title={`${p.etiqueta}: ${p.valor}`}>{pct(p.valor, total) >= 12 ? <em>{pct(p.valor, total)}%</em> : null}</span>)}</div>
+    <div className="rh-claves">{partes.map((p) => <span key={p.etiqueta}><i className={"rh-punto rh-" + p.tono} />{p.etiqueta} <b className="rh-cifra">{p.valor}</b></span>)}</div>
+  </div>;
+}
+function Panel({ titulo, sub, children, derecha, clase = "" }) {
+  return <section className={"af-panel ie-panel " + clase}>
+    <div className="af-panel-cab"><div><h3 className="af-h">{titulo}</h3>{sub && <div className="af-sub">{sub}</div>}</div>{derecha}</div>
+    {children}
+  </section>;
+}
+
+function Graficas({ r }) {
+  const g = useMemo(() => datosGraficas(r), [r]);
+  const e = r.escuela;
+  return <div className="ie-graficas">
+    <div className="ie-dos">
+      <Panel titulo="¿Se inscriben el próximo año?" sub={`${e.n} familias respondieron`}><Partes partes={g.inscripcion} /></Panel>
+      <Panel titulo="¿Recomendarían Seeds a otra familia?" sub="del 0 al 10">{g.recomiendan.length ? <Partes partes={g.recomiendan} /> : <p className="rh-vacio">Esta encuesta no tiene esa pregunta.</p>}</Panel>
+    </div>
+    <div className="ie-dos">
+      <Panel titulo="Calificación por tema" sub="promedio de 1 a 5 estrellas · rojo = menos de 4"><Barras filas={g.aspectos} max={5} formato={(v) => v.toFixed(1)} /></Panel>
+      <Panel titulo="Satisfacción por sección" sub="promedio de 1 a 5 · la más baja arriba">
+        <Barras filas={g.secciones} max={5} formato={(v) => v.toFixed(1)} extra={(f) => <>{" "}<span className="ie-n">({f.n})</span>{f.desertores > 0 && <span className="ie-chip rojo ie-chip-mini" title="Posibles desertores">{f.desertores} en alerta</span>}</>} />
+      </Panel>
+    </div>
+  </div>;
+}
+
+function Comentarios({ lista }) {
+  const [todos, setTodos] = useState(false);
+  const ver = todos ? lista : lista.slice(0, 4);
+  return <Panel titulo="Comentarios de los padres para prestar atención" sub={lista.length ? `${lista.length} ${lista.length === 1 ? "comentario pide" : "comentarios piden"} algo o señalan un problema · primero los de familias en alerta` : "Lo que escribieron en «qué mejorar» y «comentarios»"}>
+    {!lista.length ? <p className="af-vacio">✓ Ningún comentario con quejas o pedidos.</p> : <>
+      <ul className="ie-coment">{ver.map((c, i) => <li key={i} className={c.alerta ? "alerta" : ""}>
+        <p>“{c.texto}”</p>
+        <div className="chico">{c.seccion} · {c.familia}{c.general ? ` · ${c.general}★ en general` : ""}{c.alerta && <span className={"ie-chip ie-chip-mini " + (c.sigue === "No" ? "rojo" : "ambar")}>{c.sigue === "No" ? "No se inscribe" : "Aún no sabe si sigue"}</span>}</div>
+      </li>)}</ul>
+      {lista.length > 4 && <button className="ie-mas" onClick={() => setTodos(!todos)}>{todos ? "Ver menos" : `Ver los ${lista.length} comentarios`}</button>}
+    </>}
+  </Panel>;
+}
+
+function AnalisisIA({ camp, filas, bajas, data, r, ia, setIa, showToast, children }) {
   const [cargando, setCargando] = useState(false);
+  const [todas, setTodas] = useState(false);
   const nResp = filas.filter((f) => f.respondida_en).length;
-  const filaPorCodigo = (c) => filas.find((f) => f.id === ia?.familias?.[c]);
-  const nombre = (c) => { const f = filaPorCodigo(c); return f ? r.familia(f) : c; };
-  const conNombres = (t) => String(t || "").replace(/\bF(\d+)\b/g, (m) => nombre(m));
+  const { nombre, conNombres } = nombresIA(ia, filas, r);
 
   const analizar = async () => {
     if (cargando) return;
@@ -290,107 +404,109 @@ function AnalisisIA({ camp, filas, bajas, data, r, ia, setIa, showToast }) {
   };
 
   const res = ia?.resultado;
-  const alertas = res?.alertas || [];
+  const alertas = [...(res?.alertas || [])].sort((a, b) => (ORDEN_NIVEL[a.nivel] ?? 1) - (ORDEN_NIVEL[b.nivel] ?? 1));
   const nUrg = alertas.filter((x) => x.nivel === "urgente").length;
-  const nDes = alertas.filter((x) => x.tipo === "Posible desertor").length;
   const nuevas = ia ? nResp - (ia.n_respuestas || 0) : 0;
+  const boton = <button className="dm-btn nar" onClick={analizar} disabled={cargando}><Sparkles size={15} />{cargando ? "Analizando… (hasta 1 minuto)" : res ? "Volver a analizar" : "Analizar con IA"}</button>;
   return (
     <div className="af ia">
-      <section className="af-panel">
+      <section className="af-panel ia-resumen">
         <div className="af-panel-cab">
-          <div>
-            <h3 className="af-h">Alertas de las encuestas</h3>
-            <div className="af-sub">{res ? `${alertas.length} alertas · ${nUrg} urgentes · ${nDes} posibles desertores · análisis con IA de ${ia.n_respuestas} respuestas` : "La IA lee las respuestas y los comentarios de los padres y le dice qué está mal y qué hacer"}</div>
-          </div>
-          <button className="dm-btn nar" onClick={analizar} disabled={cargando}><Sparkles size={15} />{cargando ? "Analizando… (hasta 1 minuto)" : res ? "Volver a analizar" : "Analizar con IA"}</button>
+          <div><h3 className="af-h"><Sparkles size={16} /> Lo que dice el análisis con IA</h3>
+            <div className="af-sub">{res ? `Analizó ${ia.n_respuestas} respuestas y sus comentarios el ${new Date(ia.generado_en).toLocaleDateString("es-HN", { day: "numeric", month: "long" })}` : "La IA lee las respuestas y los comentarios de los padres y resume qué está bien, qué está mal y qué hacer"}</div></div>
+          {boton}
         </div>
         {ia === false && <div className="rm-frase ambar" style={{ marginBottom: 12 }}>Para guardar el análisis falta activar supabase/informe_encuestas_ia.sql. Puede analizar igual, pero no quedará guardado.</div>}
         {nuevas > 0 && <div className="rm-frase ambar" style={{ marginBottom: 12 }}><span>Hay <b>{nuevas}</b> {nuevas === 1 ? "respuesta nueva" : "respuestas nuevas"} desde este análisis. Toque «Volver a analizar» para incluirlas.</span></div>}
-        {!res ? (
-          <p className="af-vacio ia-vacio">{ia === undefined ? "Cargando…" : nResp ? `Toque «Analizar con IA» para revisar las ${nResp} respuestas.` : "Cuando las familias respondan, aquí podrá analizarlas con IA."}</p>
-        ) : <>
-          <div className="af-aviso"><span><b>En pocas palabras.</b> {conNombres(res.en_pocas_palabras)}</span></div>
-          {alertas.length === 0 ? <p className="af-vacio">✓ Sin alertas</p> : (
-            <div className="af-tabla-caja"><table className="ia-tabla">
-              <thead><tr><th>Estado</th><th>Alerta</th><th>Sección</th><th>Qué pasa</th><th>Qué hacer</th></tr></thead>
-              <tbody>{alertas.map((x, i) => {
-                const [cls, txt] = NIVEL[x.nivel] || NIVEL.atencion;
-                const fams = (x.familias || []).map(nombre);
-                return (<tr key={i}>
-                  <td><span className={`af-est ${cls}`}>{txt}</span></td>
-                  <td className="af-corto"><div className="fuerte">{x.tipo}</div>{fams.length > 0 && <div className="chico" title={fams.join(", ")}>{fams.length > 2 ? `${fams.slice(0, 2).join(", ")} y ${fams.length - 2} más` : fams.join(", ")}</div>}</td>
-                  <td>{x.seccion}</td>
-                  <td>{conNombres(x.que_pasa)}{x.cita && <div className="chico ia-cita">“{x.cita}”</div>}</td>
-                  <td>{conNombres(x.que_hacer)}<div className="chico">{x.quien}</div></td>
-                </tr>);
-              })}</tbody>
-            </table></div>
-          )}
-          {res.lo_que_funciona?.length > 0 && <div className="ia-bien"><div className="fuerte verde"><ThumbsUp size={14} /> Lo que sí funciona</div><ul>{res.lo_que_funciona.map((t, i) => <li key={i}>{conNombres(t)}</li>)}</ul></div>}
-          <p className="af-nota"><b>Posible desertor:</b> contestó «No» o «Aún no sé» a si inscribirá a su hijo el próximo año. <b>Urgente:</b> dijo que no se inscribe o es una queja seria o repetida. Analizado con IA el {new Date(ia.generado_en).toLocaleDateString("es-HN", { day: "numeric", month: "long" })}{ia.generado_por ? ` (lo pidió ${ia.generado_por.split("@")[0]})` : ""}; la IA recibe las respuestas sin nombres. Revise antes de actuar.</p>
-        </>}
+        {res ? <p className="ia-pocas">{conNombres(res.en_pocas_palabras)}</p>
+          : <p className="af-vacio ia-vacio">{ia === undefined ? "Cargando…" : nResp ? `Toque «Analizar con IA» para revisar las ${nResp} respuestas.` : "Cuando las familias respondan, aquí podrá analizarlas con IA."}</p>}
       </section>
+
+      {children}
+      {res && <section className="af-panel">
+        <div className="af-panel-cab"><div><h3 className="af-h">Lo que hay que atender</h3>
+          <div className="af-sub">{alertas.length ? `${nUrg} ${nUrg === 1 ? "urgente" : "urgentes"} y ${alertas.length - nUrg} para prestar atención` : "Sin alertas"}</div></div></div>
+        {alertas.length === 0 ? <p className="af-vacio">✓ Sin alertas</p> : <><ol className="ia-lista">{(todas ? alertas : alertas.slice(0, Math.max(4, nUrg))).map((x, i) => {
+          const [cls, txt] = NIVEL[x.nivel] || NIVEL.atencion;
+          const fams = (x.familias || []).map(nombre);
+          return <li key={i} className={"ia-n-" + cls}>
+            <div className="ia-l-cab"><span className={`af-est ${cls}`}>{txt}</span><b>{x.tipo}</b><span className="chico">· {x.seccion}</span></div>
+            <p>{conNombres(x.que_pasa)}</p>
+            {x.cita && <p className="ia-cita">“{x.cita}”</p>}
+            <p className="ia-hacer"><b>Qué hacer:</b> {conNombres(x.que_hacer)} <span className="chico">({x.quien})</span></p>
+            {fams.length > 0 && <div className="chico" title={fams.join(", ")}>{fams.length > 3 ? `${fams.slice(0, 3).join(", ")} y ${fams.length - 3} más` : fams.join(", ")}</div>}
+          </li>;
+        })}</ol>
+        {alertas.length > Math.max(4, nUrg) && <button className="ie-mas" onClick={() => setTodas(!todas)}>{todas ? "Ver menos" : `Ver las ${alertas.length} alertas`}</button>}</>}
+      </section>}
     </div>
   );
 }
 
-// ── Excel / PDF ──
-function hojaIA(ia, filas, r) {
-  const res = ia.resultado;
-  const nombre = (c) => { const f = filas.find((x) => x.id === ia.familias?.[c]); return f ? r.familia(f) : c; };
-  const nom = (t) => String(t || "").replace(/\bF(\d+)\b/g, (m) => nombre(m));
-  const NIV = { urgente: "Urgente", atencion: "Atención" };
-  const al = res.alertas || [];
-  return [
-    { nombre: "Resumen IA", titulo: "Resumen del análisis con IA", sangria: false, columnas: [{ t: "Tema" }, { t: "Detalle" }],
-      filas: [
-        { c: ["En pocas palabras", nom(res.en_pocas_palabras)] },
-        { c: ["Alertas", `${al.length} en total · ${al.filter((x) => x.nivel === "urgente").length} urgentes`] },
-        { tipo: "gran", c: ["Posibles desertores", String(al.filter((x) => x.tipo === "Posible desertor").length)] },
-        ...(res.lo_que_funciona || []).map((t, i) => ({ c: [i === 0 ? "Lo que sí funciona" : "", nom(t)] })),
-      ],
-      pie: `Análisis con IA del ${new Date(ia.generado_en).toLocaleDateString("es-HN", { day: "numeric", month: "long", year: "numeric" })} con ${ia.n_respuestas} respuestas. La IA recibe las respuestas sin nombres.` },
-    { nombre: "Alertas", titulo: "Alertas de las encuestas", sangria: false,
-      columnas: [{ t: "Estado", ancho: 70 }, { t: "Alerta" }, { t: "Sección" }, { t: "Familia(s)" }, { t: "Qué pasa" }, { t: "Qué hacer" }],
-      filas: al.map((x) => ({ c: [NIV[x.nivel] || x.nivel, x.tipo, x.seccion, (x.familias || []).map(nombre).join(", "), nom(x.que_pasa) + (x.cita ? `\n“${x.cita}”` : ""), `${nom(x.que_hacer)} (${x.quien})`] })),
-      pie: "Posible desertor: contestó «No» o «Aún no sé» a si inscribirá a su hijo el próximo año. Urgente: dijo que no se inscribe o es una queja seria o repetida." },
-  ];
+function LoQueFunciona({ ia, filas, r }) {
+  const res = ia?.resultado;
+  const { conNombres } = nombresIA(ia, filas, r);
+  const items = res?.lo_que_funciona?.length ? res.lo_que_funciona.map(conNombres) : r.escuela.positivos;
+  if (!items.length) return null;
+  return <div className="af"><section className="af-panel ia-bien">
+    <div className="af-panel-cab"><div><h3 className="af-h verde"><ThumbsUp size={15} /> Lo que sí funciona</h3></div></div>
+    <ul>{items.map((t, i) => <li key={i}>{t}</li>)}</ul>
+    <p className="af-nota"><b>Posible desertor:</b> contestó «No» o «Aún no sé» a si inscribirá a su hijo el próximo año. <b>Urgente:</b> dijo que no se inscribe o es una queja seria o repetida. La IA recibe las respuestas sin nombres; revise antes de actuar.</p>
+  </section></div>;
 }
 
-function reporteInforme(camp, r, bajasSec, notas, ia, filas) {
-  const asp = r.escuela.aspectos;
+// ── Excel / PDF ──
+// Primero el resumen para los dueños (lo que sale en el PDF); después, solo en
+// el Excel, las hojas con el detalle.
+function reporteInforme(camp, r, bajasSec, notas, ia, filas, coment) {
+  const e = r.escuela;
+  const res = ia?.resultado;
+  const { nombre, conNombres: nom } = nombresIA(ia, filas, r);
+  const g = datosGraficas(r);
   const nota = (k) => notas?.[k]?.nota || "";
-  const filaGrupo = (g, extra) => ({ c: [g.nombre, extra, `${g.a.n} de ${g.a.total}`, g.a.general?.prom != null ? g.a.general.prom.toFixed(1) : "—", g.a.nps ? g.a.nps.valor : "—", g.a.desertores.length] });
-  const colsGrupo = (t2) => [{ t: "Nombre" }, { t: t2 }, { t: "Respondieron", ancho: 90 }, { t: "General /5", ent: true, ancho: 70 }, { t: "NPS", ent: true, ancho: 50 }, { t: "Posibles desertores", ent: true, ancho: 80 }];
-  const recos = (lista, t) => lista.flatMap((g) => [{ tipo: "sec", c: [g.nombre, ""] }, ...g.a.recos.map((x) => ({ c: ["Automática", x] })), ...(nota(g.clave) ? [{ c: ["Nota escrita", nota(g.clave)] }] : [])]);
+  const NIV = { urgente: "Urgente", atencion: "Atención" };
+  const alertas = [...(res?.alertas || [])].sort((a, b) => (ORDEN_NIVEL[a.nivel] ?? 1) - (ORDEN_NIVEL[b.nivel] ?? 1));
+  const filaPartes = (l) => { const t = l.reduce((a, p) => a + p.valor, 0); return l.map((p) => ({ colorBarra: COLOR[p.tono], c: [p.etiqueta, p.valor, pct(p.valor, t)] })); };
+  const cifras = [
+    `Respondieron ${e.n} de ${e.total} familias (${pct(e.n, e.total)}%).`,
+    e.general?.prom != null && `Satisfacción general: ${e.general.prom.toFixed(1)} de 5.`,
+    e.nps && `${e.nps.pro} de ${e.nps.n} recomendarían la escuela (9 o 10).`,
+    `Posibles desertores: ${e.desertores.length}.`,
+  ].filter(Boolean).join(" ");
   const hojas = [
-    { nombre: "Reseña", titulo: "Reseña general de la escuela", sangria: false, columnas: [{ t: "Indicador" }, { t: "Valor" }],
+    { nombre: "Resumen", titulo: "En pocas palabras", sangria: false, intro: (res ? nom(res.en_pocas_palabras) : e.resena) + "\n\n" + cifras,
+      columnas: [{ t: "Respuesta" }, { t: "Familias", ent: true, ancho: 70 }, { t: "% de las que respondieron", barra: 100, pct: true }],
+      filas: [{ tipo: "sec", c: ["¿Se inscriben el próximo año?", "", ""] }, ...filaPartes(g.inscripcion), ...(g.recomiendan.length ? [{ tipo: "sec", c: ["¿Recomendarían Seeds a otra familia?", "", ""] }, ...filaPartes(g.recomiendan)] : [])] },
+    { nombre: "Gráficas", titulo: "Calificación por tema y por sección", sangria: false,
+      columnas: [{ t: "Tema o sección" }, { t: "Respondieron", ent: true, ancho: 80 }, { t: "Promedio de 1 a 5", barra: 5, dec: 1 }, { t: "Posibles desertores", ent: true, ancho: 80 }],
       filas: [
-        { c: ["Reseña", r.escuela.resena] },
-        { c: ["Familias que respondieron", `${r.escuela.n} de ${r.escuela.total} (${pct(r.escuela.n, r.escuela.total)}%)`] },
-        ...asp.map((a) => ({ c: [a.nombre, a.prom != null ? a.prom.toFixed(1) + " / 5" : "—"] })),
-        ...(r.escuela.nps ? [{ c: ["Recomendación (NPS)", `${r.escuela.nps.valor} · ${r.escuela.nps.pro} recomiendan, ${r.escuela.nps.det} no`] }] : []),
-        { tipo: "gran", c: ["Posibles desertores", String(r.escuela.desertores.length)] },
-      ] },
-    { nombre: "Alertas por reglas", titulo: "Alertas por reglas y posibles desertores", sangria: false, columnas: [{ t: "Familia" }, { t: "Sección" }, { t: "Maestra(s)" }, { t: "¿Se inscribe?" }, { t: "General", ent: true, ancho: 55 }, { t: "Qué pidió mejorar" }],
-      filas: [
-        ...r.escuela.alertas.map((x) => ({ tipo: "sec", c: [x, "", "", "", "", ""] })),
-        ...r.desertores.map((d) => ({ c: [d.familia, d.secciones, d.maestras, d.respuesta, d.general, d.mejorar] })),
-      ] },
-    { nombre: "Positivos", titulo: "Puntos positivos", sangria: false, columnas: [{ t: "Grupo" }, { t: "Punto positivo" }],
-      filas: [
-        ...r.escuela.positivos.map((x) => ({ c: ["Escuela", x] })),
-        ...r.escuela.gusta.map((x) => ({ c: ["Lo que más les gusta", `“${x}”`] })),
-        ...r.secciones.flatMap((g) => g.a.positivos.map((x) => ({ c: [g.nombre, x] }))),
-      ] },
-    { nombre: "Por sección", titulo: "Resumen por sección", sangria: false, columnas: colsGrupo("Maestra(s)"), filas: r.secciones.map((g) => filaGrupo(g, g.maestras.join(", "))) },
-    { nombre: "Por maestra", titulo: "Resumen por maestra", sangria: false, columnas: colsGrupo("Secciones"), filas: r.porMaestra.map((g) => filaGrupo(g, g.secciones.join(", "))) },
-    { nombre: "Recomendaciones", titulo: "Recomendaciones por sección y por maestra", sangria: false, columnas: [{ t: "Tipo" }, { t: "Recomendación" }],
-      filas: [...recos(r.secciones), { tipo: "vacia", c: [] }, ...recos(r.porMaestra)] },
-    { nombre: "Bajas", titulo: "Encuestas de salida (alumnos dados de baja)", sangria: false, columnas: [{ t: "Sección" }, { t: "Alumno" }, { t: "Fecha de baja" }, { t: "Motivo" }, { t: "¿Volvería?" }, { t: "Comentario" }],
-      filas: bajasSec.length ? bajasSec.flatMap((g) => g.detalle.map((d) => ({ c: [g.seccion, d.alumno, d.fecha || "", d.resp ? d.motivo : "Sin responder", d.volveria, d.comentario] }))) : [{ c: ["Sin bajas registradas", "", "", "", "", ""] }] },
+        { tipo: "sec", c: ["Por tema (toda la escuela)", "", "", ""] },
+        ...g.aspectos.map((a) => ({ colorBarra: COLOR[a.tono], c: [a.etiqueta, e.n, a.valor, ""] })),
+        { tipo: "sec", c: ["Satisfacción general por sección", "", "", ""] },
+        ...g.secciones.map((s) => ({ colorBarra: COLOR[s.tono], c: [s.etiqueta, s.n, s.valor ?? "—", s.desertores] })),
+      ],
+      pie: "Rojo: promedio menor que 4. Verde: 4.5 o más. Posible desertor: contestó «No» o «Aún no sé» a si inscribirá a su hijo el próximo año." },
+    ...(res ? [{ nombre: "Atender", titulo: "Lo que hay que atender (análisis con IA)", sangria: false,
+      columnas: [{ t: "Estado", ancho: 64 }, { t: "Qué pasa" }, { t: "Qué hacer" }],
+      filas: alertas.map((x) => ({ c: [NIV[x.nivel] || x.nivel, `${x.tipo} · ${x.seccion}\n${nom(x.que_pasa)}${x.cita ? `\n“${x.cita}”` : ""}`, `${nom(x.que_hacer)} (${x.quien})${x.familias?.length ? `\nFamilias: ${x.familias.map(nombre).join(", ")}` : ""}`] })),
+      pie: `Análisis con IA del ${new Date(ia.generado_en).toLocaleDateString("es-HN", { day: "numeric", month: "long", year: "numeric" })} con ${ia.n_respuestas} respuestas. La IA recibe las respuestas sin nombres. Urgente: dijo que no se inscribe o es una queja seria o repetida.` }] : []),
+    { nombre: "Comentarios", titulo: "Comentarios de los padres para prestar atención", sangria: false, salto: coment.length > 4,
+      columnas: [{ t: "Sección" }, { t: "Comentario" }, { t: "General /5", ent: true, ancho: 60 }, { t: "¿Se inscribe?", ancho: 80 }],
+      filas: coment.length ? coment.map((c) => ({ c: [`${c.seccion}\n${c.familia}`, `“${c.texto}”`, c.general ?? "", c.sigue || ""] })) : [{ c: ["Ningún comentario con quejas o pedidos", "", "", ""] }] },
+    { nombre: "Lo que funciona", titulo: "Lo que sí funciona", sangria: false, columnas: [{ t: "Punto positivo" }],
+      filas: (res?.lo_que_funciona?.length ? res.lo_que_funciona.map(nom) : e.positivos).map((t) => ({ c: [t] })) },
+    // ── Detalle (solo Excel) ──
+    { soloExcel: true, nombre: "Desertores", titulo: "Posibles desertores", sangria: false, columnas: [{ t: "Familia" }, { t: "Sección" }, { t: "Maestra(s)" }, { t: "¿Se inscribe?" }, { t: "General", ent: true, ancho: 55 }, { t: "Qué pidió mejorar" }],
+      filas: r.desertores.length ? r.desertores.map((d) => ({ c: [d.familia, d.secciones, d.maestras, d.respuesta, d.general, d.mejorar] })) : [{ c: ["Ninguna familia dijo «No» o «Aún no sé»", "", "", "", "", ""] }] },
+    { soloExcel: true, nombre: "Por sección", titulo: "Resumen por sección", sangria: false, columnas: [{ t: "Sección" }, { t: "Maestra(s)" }, { t: "Respondieron", ancho: 90 }, { t: "General /5", ent: true, ancho: 70 }, { t: "NPS", ent: true, ancho: 50 }, { t: "Posibles desertores", ent: true, ancho: 80 }],
+      filas: r.secciones.map((x) => ({ c: [x.nombre, x.maestras.join(", "), `${x.a.n} de ${x.a.total}`, x.a.general?.prom != null ? x.a.general.prom.toFixed(1) : "—", x.a.nps ? x.a.nps.valor : "—", x.a.desertores.length] })) },
+    { soloExcel: true, nombre: "Por maestra", titulo: "Resumen por maestra", sangria: false, columnas: [{ t: "Maestra" }, { t: "Secciones" }, { t: "Respondieron", ancho: 90 }, { t: "General /5", ent: true, ancho: 70 }, { t: "NPS", ent: true, ancho: 50 }, { t: "Posibles desertores", ent: true, ancho: 80 }],
+      filas: r.porMaestra.map((x) => ({ c: [x.nombre, x.secciones.join(", "), `${x.a.n} de ${x.a.total}`, x.a.general?.prom != null ? x.a.general.prom.toFixed(1) : "—", x.a.nps ? x.a.nps.valor : "—", x.a.desertores.length] })) },
+    { soloExcel: true, nombre: "Recomendaciones", titulo: "Recomendaciones por sección y por maestra", sangria: false, columnas: [{ t: "Tipo" }, { t: "Recomendación" }],
+      filas: [...r.secciones, ...r.porMaestra].flatMap((x) => [{ tipo: "sec", c: [x.nombre, ""] }, ...x.a.recos.map((t) => ({ c: ["Automática", t] })), ...(nota(x.clave) ? [{ c: ["Nota escrita", nota(x.clave)] }] : [])]) },
+    { soloExcel: true, nombre: "Bajas", titulo: "Encuestas de salida (alumnos dados de baja)", sangria: false, columnas: [{ t: "Sección" }, { t: "Alumno" }, { t: "Fecha de baja" }, { t: "Motivo" }, { t: "¿Volvería?" }, { t: "Comentario" }],
+      filas: bajasSec.length ? bajasSec.flatMap((x) => x.detalle.map((d) => ({ c: [x.seccion, d.alumno, d.fecha || "", d.resp ? d.motivo : "Sin responder", d.volveria, d.comentario] }))) : [{ c: ["Sin bajas registradas", "", "", "", "", ""] }] },
   ];
-  if (ia?.resultado) hojas.unshift(...hojaIA(ia, filas, r));
   return { titulo: "Informe de las encuestas", periodo: camp.nombre.replace(/^.*·\s*/, ""), modulo: "Marketing relacional", moneda: false, hojas };
 }
 
@@ -481,6 +597,7 @@ export function InformeEncuestas({ data, showToast }) {
   const camp = (s.campanas || []).find((c) => c.id === s.sel);
   const r = useMemo(() => (camp ? armar(data, camp, s.filas, s.maestros) : null), [data, camp, s.filas, s.maestros]);
   const bajasSec = useMemo(() => (r ? resumenBajas(s.bajas, data, r.nomSec) : []), [s.bajas, data, r]);
+  const coment = useMemo(() => (r ? comentariosAtencion(camp, s.filas, r) : []), [camp, s.filas, r]);
 
   if (s.campanas === null) return <p className="dm-nota">Cargando…</p>;
   if (s.campanas === false) return <div className="rm dm"><div className="rm-cuerpo"><div className="rm-frase ambar">Falta activar las encuestas de satisfacción en la base de datos.</div></div></div>;
@@ -504,23 +621,27 @@ export function InformeEncuestas({ data, showToast }) {
           </div>
           <div className="dm-cab-der">
             {respondidas.length > 0 && <button className="dm-btn nar" onClick={() => setVerResp(true)}><MessageSquareText size={15} />Ver respuestas ({respondidas.length})</button>}
-            <BarraDescargas compacto showToast={showToast} reporte={() => reporteInforme(camp, r, bajasSec, s.notas, s.ia, s.filas)} />
+            <BarraDescargas compacto showToast={showToast} reporte={() => reporteInforme(camp, r, bajasSec, s.notas, s.ia, s.filas, coment)} />
           </div>
         </div>
         <div className="rm-cuerpo">
           <div className="rm-fila mk-fila4">
             <div className="rm-k" style={{ "--rm-c": "var(--rm-azul)" }}><div className="rm-k-t">Respondieron</div><div className="rm-k-v">{e.n} <span className="dm-pct">de {e.total}</span></div><div className="rm-k-s">{pct(e.n, e.total)}% de las familias</div></div>
             <div className="rm-k" style={{ "--rm-c": "var(--rm-naranja)" }}><div className="rm-k-t">Satisfacción general</div><div className="rm-k-v">{e.general?.prom != null ? e.general.prom.toFixed(1) : "—"}<span className="dm-pct"> / 5</span></div><div className="rm-k-s">promedio de la escuela</div></div>
-            <div className="rm-k" style={{ "--rm-c": npsColor }}><div className="rm-k-t">Recomendación (NPS)</div><div className="rm-k-v">{e.nps?.valor ?? "—"}</div><div className="rm-k-s">{e.nps ? `${e.nps.pro} recomiendan · ${e.nps.det} no` : "de −100 a 100"}</div></div>
+            <div className="rm-k" style={{ "--rm-c": npsColor }}><div className="rm-k-t">Recomendarían Seeds</div><div className="rm-k-v">{e.nps ? e.nps.pro : "—"} <span className="dm-pct">de {e.nps?.n ?? 0}</span></div><div className="rm-k-s">{e.nps ? `${e.nps.det} no la recomendarían` : "sin esa pregunta"}</div></div>
             <div className="rm-k" style={{ "--rm-c": e.desertores.length ? "var(--rm-rojo)" : "var(--rm-verde)" }}><div className="rm-k-t">Posibles desertores</div><div className="rm-k-v">{e.desertores.length}</div><div className="rm-k-s">dijeron «No» o «Aún no sé»</div></div>
           </div>
-          {!s.ia?.resultado && <div className="rm-frase"><span><span className="ie-resena-t">Reseña general.</span> {e.resena}</span></div>}
+          {!s.ia?.resultado && s.ia !== undefined && <div className="rm-frase"><span><span className="ie-resena-t">Reseña general.</span> {e.resena}</span></div>}
         </div>
       </div>
 
-      <AnalisisIA camp={camp} filas={s.filas} bajas={s.bajas} data={data} r={r} ia={s.ia} setIa={s.setIa} showToast={showToast} />
+      <AnalisisIA camp={camp} filas={s.filas} bajas={s.bajas} data={data} r={r} ia={s.ia} setIa={s.setIa} showToast={showToast}>
+        {e.n > 0 && <Graficas r={r} />}
+      </AnalisisIA>
+      {e.n > 0 && <div className="af"><Comentarios lista={coment} /></div>}
+      <LoQueFunciona ia={s.ia} filas={s.filas} r={r} />
 
-      <button className="ie-detalle-btn" onClick={() => setDetalle(!detalle)} aria-expanded={detalle}><BarChart3 size={16} />{detalle ? "Ocultar el detalle con cifras" : "Ver el detalle con cifras (por sección, por maestra y bajas)"}</button>
+      <button className="ie-detalle-btn" onClick={() => setDetalle(!detalle)} aria-expanded={detalle}><BarChart3 size={16} />{detalle ? "Ocultar el detalle" : "Ver el detalle completo (por sección, por maestra, bajas y notas)"}</button>
       {detalle && <>
       <div className="pestanas ie-pestanas" role="tablist">
         {PESTANAS.map(({ id, label, icon: I }) => (
