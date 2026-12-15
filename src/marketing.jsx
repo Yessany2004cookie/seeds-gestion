@@ -20,9 +20,10 @@ import { SelectorFondo } from "./fondo";
 import { MembreteEncuesta, PreguntaEncuesta, EncuestasDesercion, useEncuestas, reporteMatricula, linkWhatsApp } from "./desercion";
 import { DocenteApp } from "./docentes";
 import { qrPendiente } from "./marcasDocentes";
-import { LogOut, RefreshCw, GraduationCap, UserMinus, UserPlus, Smile, Plus, Bell, Menu as MenuIcon, ChevronLeft as AtrasIcon, Newspaper, Globe } from "lucide-react";
+import { LogOut, RefreshCw, GraduationCap, UserMinus, UserPlus, Smile, Plus, Bell, Menu as MenuIcon, ChevronLeft as AtrasIcon, Newspaper, Globe, FileBarChart } from "lucide-react";
 import { Novedades } from "./marketingNovedades";
 import { PaginaWeb } from "./paginaWeb";
+import { InformeEncuestas } from "./marketingInforme";
 import { Avisos, Bienvenida, useMarketingDatos, nuevosSinBienvenida, DIAS_ENCUESTA_GENERAL } from "./marketingAvisos";
 import "./resumenMes.css";
 import "./desercion.css";
@@ -106,6 +107,7 @@ export const PAGINAS_MARKETING = [
   { id: "bienvenida", label: "Bienvenida", icon: UserPlus },
   { id: "satisfaccion", label: "Satisfacción de la escuela", icon: Smile },
   { id: "bajas", label: "Alumnos dados de baja", icon: UserMinus },
+  { id: "informe", label: "Informe de las encuestas", icon: FileBarChart, texto: "Resumen y análisis de las encuestas por sección y por maestra: alertas, posibles desertores, puntos positivos y recomendaciones." },
   { id: "web", label: "Página web", icon: Globe, texto: "Su misma página web: toque cualquier texto, foto o enlace para cambiarlo y publíquelo." },
 ];
 
@@ -140,6 +142,7 @@ export function MarketingPanel({ data, showToast, estado, tab: tabExt, onTab }) 
         </>
       )}
       {tab === "satisfaccion" && <Satisfaccion data={data} showToast={showToast} />}
+      {tab === "informe" && <InformeEncuestas data={data} showToast={showToast} />}
       {tab === "web" && <PaginaWeb showToast={showToast} />}
     </div>
   );

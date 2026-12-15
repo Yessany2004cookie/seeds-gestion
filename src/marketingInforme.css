@@ -1,0 +1,64 @@
+/* Marketing relacional → Informe de las encuestas (src/marketingInforme.jsx)
+   Usa las variables del tema (.rm) para que funcione en claro y oscuro. */
+.ie .rm-frase { margin-top: 4px; }
+.ie-pestanas { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 16px; border: none !important; }
+.ie-pestanas .pestana { display: inline-flex; align-items: center; gap: 7px; padding: 8px 14px; border-radius: 4px !important; border: 1px solid var(--borde, #DCE1E8) !important; background: var(--sup, #fff) !important; color: var(--suave, #5B6576) !important; font: 600 13px var(--letra-texto) !important; cursor: pointer; box-shadow: 0 1px 2px rgba(16, 24, 40, .05); }
+.ie-pestanas .pestana.on { background: #D9641E !important; border-color: #D9641E !important; color: #fff !important; }
+
+/* Promedios por aspecto */
+.ie-asp { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 6px 22px; margin: 4px 0 14px; font-size: 12.5px; }
+.ie-asp > div { display: grid; grid-template-columns: minmax(0, 190px) 1fr 30px; gap: 10px; align-items: center; }
+.ie-asp span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--rm-texto); }
+.ie-asp em { font-style: normal; text-align: right; font-family: var(--letra-cifra); font-weight: 600; color: var(--rm-azul); }
+.ie-asp .bajo .dm-barra i { background: var(--rm-rojo); } .ie-asp .bajo em { color: var(--rm-rojo); }
+.ie-asp .alto .dm-barra i { background: #2F6B4F; } .ie-asp .alto em { color: var(--rm-verde); }
+
+/* Alertas / positivos / recomendaciones */
+.ie-tres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+@media (max-width: 900px) { .ie-tres { grid-template-columns: 1fr; } }
+.ie-lista { border-radius: 6px; padding: 11px 13px; background: var(--rm-sup-2); }
+.ie-lista.rojo { background: var(--rm-rojo-f); } .ie-lista.verde { background: var(--rm-verde-f); } .ie-lista.ambar { background: var(--rm-ambar-f); }
+.ie-lista-t { display: flex; align-items: center; gap: 7px; font: 700 12px var(--letra-informe); letter-spacing: .5px; text-transform: uppercase; margin-bottom: 6px; }
+.ie-lista.rojo .ie-lista-t { color: var(--rm-rojo); } .ie-lista.verde .ie-lista-t { color: var(--rm-verde); } .ie-lista.ambar .ie-lista-t { color: var(--rm-ambar); }
+.ie-lista ul { margin: 0; padding-left: 18px; display: grid; gap: 5px; font-size: 13px; line-height: 1.45; color: var(--rm-texto); }
+.ie-lista .dm-nota { margin: 0; }
+
+/* Tarjeta por sección / maestra */
+.ie-grupos { display: grid; gap: 16px; }
+.ie-grupo { padding: 16px 18px; margin-bottom: 0 !important; overflow: visible; }
+.ie-grupo-cab { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; align-items: flex-start; margin-bottom: 6px; }
+.ie-grupo-t { font: 600 16px Manrope, var(--letra-texto); color: var(--rm-azul); }
+.ie-grupo-s { font-size: 12.5px; color: var(--rm-suave); margin-top: 2px; }
+.ie-cifras { display: flex; gap: 8px; flex-wrap: wrap; }
+.ie-cifras span { background: var(--rm-sup-2); border-radius: 3px; padding: 4px 9px; font-size: 12px; color: var(--rm-suave); white-space: nowrap; }
+.ie-cifras b { font-family: var(--letra-cifra); color: var(--rm-azul); margin-right: 2px; }
+.ie-cifras .rojo { background: var(--rm-rojo-f); } .ie-cifras .rojo b { color: var(--rm-rojo); }
+.ie-resena { font-size: 13px; line-height: 1.5; color: var(--rm-texto); margin: 4px 0 12px; }
+
+/* Nota escrita */
+.ie-nota { margin-top: 12px; display: grid; gap: 6px; }
+.ie-nota label { font: 600 12.5px var(--letra-texto); color: var(--rm-texto); }
+.ie-nota label span { font-weight: 400; color: var(--rm-suave); }
+.ie-nota textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--rm-borde); border-radius: 4px; padding: 9px 11px; font: 400 13px var(--letra-texto); background: var(--rm-sup); color: var(--rm-texto); resize: vertical; }
+.ie-nota .dm-btn { justify-self: start; }
+
+/* Tabla de desertores */
+.ie-tabla td em { display: block; font-style: normal; font-size: 11.5px; color: var(--rm-suave); margin-top: 2px; }
+.ie-tabla .num { text-align: right; white-space: nowrap; }
+.ie-chip { display: inline-block; border-radius: 3px; padding: 2px 8px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+.ie-chip.rojo { background: var(--rm-rojo-f); color: var(--rm-rojo); }
+.ie-chip.ambar { background: var(--rm-ambar-f); color: var(--rm-ambar); }
+.ie-chip.verde { background: var(--rm-verde-f); color: var(--rm-verde); }
+.ie-mejorar li { border-left-color: var(--rm-ambar); }
+
+/* Bajas */
+.ie-baja { margin-top: 12px; }
+.ie-baja-l { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.ie-baja-l li { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; background: var(--rm-sup-2); border-radius: 4px; padding: 8px 11px; font-size: 13px; }
+.ie-baja-l li span:not(.ie-chip) { color: var(--rm-suave); }
+.ie-baja-l li em { flex-basis: 100%; font-size: 12.5px; color: var(--rm-texto); }
+.ie-resena-t { font: 700 13px var(--letra-informe); color: var(--rm-azul); }
+@media (max-width: 600px) {
+  .ie-pestanas { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .ie-pestanas .pestana { white-space: nowrap; flex-shrink: 0; }
+}
