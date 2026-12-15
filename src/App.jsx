@@ -25,13 +25,13 @@ import { ResumenMatricula, EncuestasDesercion, EnviarEncuesta, useEncuestas, enc
 import { deudoresDelMes } from "./deudoresMes";
 import { useMarca, LogoEditable, TextoEditable, guardarMarca, guardarEtiqueta, mostrarPestana, ocultarPestana, ConfirmarConClave, PersonalizarPanel, ClaveSeguridadPanel, PESTANAS_FIJAS } from "./marca";
 import { DocenteApp, PESTANAS_DOCENTE, PantallaMensaje, AdminDocentesPage, AccesoDocente, useAccesosDocentes, AvisoActivarModulo, AlertasInactividad } from "./docentes";
-import { qrPendiente } from "./marcasDocentes";
+import { qrPendiente, AjustesMarcas } from "./marcasDocentes";
 import {
   LogIn, LogOut, Users, BookOpen, FileText, CreditCard, Bell,
   Plus, Trash2, Edit, Search, Calendar, X, Eye,
   Send, Home, UserPlus, GraduationCap, Phone, Mail, DollarSign,
   Check, AlertCircle, Menu, RefreshCw, Download, Upload, Award, MessageCircle, Sparkles, ClipboardList,
-  ChevronLeft as AtrasIcon, TrendingUp, Heart, Briefcase, Newspaper,
+  ChevronLeft as AtrasIcon, TrendingUp, Heart, Briefcase, Newspaper, MapPin,
 } from "lucide-react";
 
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
@@ -858,7 +858,10 @@ export default function App() {
     // "marketing" y "rrhh" conservan su id (enlaces de Inicio y novedades siguen llegando).
     {id:"marketing_g",label:"Marketing",icon:Heart,items:[
       {id:"marketing",label:"Novedades",icon:Newspaper},...PAGINAS_MARKETING.map(p=>({id:"mk_"+p.id,label:p.label,icon:p.icon}))]},
-    {id:"rrhh_g",label:"Recursos humanos",icon:Briefcase,modulo:"rrhh",items:PAGINAS_RRHH.map((p,i)=>({id:i?"rh_"+p.id:"rrhh",label:p.label,icon:p.icon}))},
+    // Entrada y salida (módulo "marcas") vive aquí: gráficas + detalle, y la ubicación de la sede y el QR solo para administración.
+    {id:"rrhh_g",label:"Recursos humanos",icon:Briefcase,items:[
+      ...PAGINAS_RRHH.map((p,i)=>({id:i?"rh_"+p.id:"rrhh",label:p.label,icon:p.icon,modulo:i?"rrhh":(modulos.activo("rrhh")?"rrhh":"marcas")})),
+      {id:"rh_ubicacion",label:"Ubicación y código QR",icon:MapPin,modulo:"marcas"}]},
     {id:"cobros",label:"Cobros",icon:FileText,items:[
       {id:"facturas",label:"Facturas y pagos",icon:FileText},{id:"historial",label:"Historial",icon:Calendar},
       {id:"recordatorios",label:"Recordatorios",icon:Bell,modulo:"recordatorios"},{id:"materiales",label:"Materiales",icon:CreditCard,modulo:"materiales"},
@@ -940,7 +943,8 @@ export default function App() {
     docentes:<AdminDocentesPage data={dataSuc} showToast={showToast}/>,
     marketing:<MarketingPanel key="novedades" data={data} showToast={showToast} tab="novedades" onTab={irMarketing}/>,
     ...Object.fromEntries(PAGINAS_MARKETING.map(p=>["mk_"+p.id,<MarketingPanel key={p.id} data={data} showToast={showToast} tab={p.id} onTab={irMarketing}/>])),
-    ...Object.fromEntries(PAGINAS_RRHH.map((p,i)=>[i?"rh_"+p.id:"rrhh",<RecursosHumanosPanel key={p.id} showToast={showToast} tab={p.id}/>])),
+    ...Object.fromEntries(PAGINAS_RRHH.map((p,i)=>[i?"rh_"+p.id:"rrhh",<RecursosHumanosPanel key={p.id} showToast={showToast} tab={p.id} admin={modulos.activo("marcas")?data:null}/>])),
+    rh_ubicacion:<AjustesMarcas showToast={showToast}/>,
     config:<ConfiguracionPage {...props}/>,
     sistema:<SistemaPage data={data} loadData={loadData} showToast={showToast} session={session}
       personalizar={{grupos:GRUPOS_TODOS.filter(g=>g.label),pestanas:GRUPOS_TODOS.flatMap(g=>g.items),pestanasDocente:modulos.activo("docentes")?PESTANAS_DOCENTE.filter(n=>modulos.activo(n.modulo)):[],onEditarMenu:()=>{setPersonalizando(true);setSidebarOpen(true);}}}/>,

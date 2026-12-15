@@ -22,7 +22,8 @@ export const DESCRIPCIONES = {
   mk_bajas: "Encuesta a las familias que se fueron: por qué se retiraron y si volverían a la escuela.",
   mk_informe: "Análisis de las encuestas por sección y por maestra: alertas, posibles desertores y qué hacer.",
   mk_web: "Su misma página web: toque cualquier texto, foto o enlace para cambiarlo y publíquelo.",
-  rrhh: "Horas de entrada y salida de cada docente en el mes, con gráficas, en Excel o PDF.",
+  rrhh: "Horas de entrada y salida de cada docente en el mes, con gráficas y el detalle de cada marca, en Excel o PDF.",
+  rh_ubicacion: "Guarde la ubicación de la escuela para que los docentes puedan marcar e imprima el cartel con el código QR.",
   rh_lista: "Quién pasa lista en sus clases y quién no, por docente y por mes.",
   rh_marketing: "Gráficas de las encuestas de satisfacción y de las bajas, sin nombres de familias.",
   facturas: "Envíe los cobros de mensualidad a los padres y confirme los pagos que entran, con su comprobante.",
@@ -53,7 +54,7 @@ export const DESCRIPCIONES = {
 export const INTRO_GRUPO = {
   escuela: "Todo lo que tiene que ver con la vida académica: grupos, maestros, alumnos y el trabajo de los docentes.",
   marketing_g: "La relación con las familias y la imagen de la escuela: encuestas, bienvenidas, bajas y la página web.",
-  rrhh_g: "El personal de la escuela: horas de entrada y salida, quién pasa lista y los resultados que ven las familias.",
+  rrhh_g: "El personal de la escuela: entrada y salida de los docentes, quién pasa lista y cómo ven las familias a la escuela.",
   cobros: "El dinero que entra por los alumnos: mensualidades, materiales, graduación y recordatorios a los padres.",
   finanzas_g: "El día a día del dinero de la escuela: gastos, ingresos extra, alertas y reportes del mes.",
   contab_g: "Los libros y estados financieros de la escuela, como los lleva un contador.",

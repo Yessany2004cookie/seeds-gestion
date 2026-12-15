@@ -16,6 +16,8 @@ import { btn, btnO, vidrio } from "./estilo";
 //  lleva el botón "Ver" (opcional).
 // ════════════════════════════════════════════════════════════
 export const NOVEDADES = [
+  { id: "2026-12-15-marcas-rrhh", rol: "admin", fecha: "2026-12-15", titulo: "Entrada y salida ahora está en Recursos humanos", ir: "rrhh", modulo: "marcas",
+    texto: "Ya no está en Gestión curricular. En Recursos humanos → Entrada y salida ve las gráficas y el detalle de cada marca, y en Ubicación y código QR guarda la ubicación de la escuela e imprime el cartel." },
   // ── Publicado el 15-dic-2026 ──
   { id: "2026-12-15-departamentos", rol: "admin", fecha: "2026-12-15", titulo: "Marketing y Recursos humanos, cada uno en su lugar", ir: "grupo:marketing_g",
     texto: "Marketing y Recursos humanos ya no están dentro de Escuela y alumnado: ahora son categorías propias del menú, con una tarjeta por cada pantalla. Escuela y alumnado queda con lo académico." },
@@ -24,8 +26,8 @@ export const NOVEDADES = [
     texto: "En Recursos humanos vea las horas de entrada y salida de cada docente, quién pasa lista y quién no, y las gráficas de Marketing relacional. En Maestros → Dar acceso puede crear una cuenta de solo lectura para verlo." },
   { id: "2026-12-09-marcas-docente", rol: "docente", fecha: "2026-12-09", titulo: "Marque su entrada y salida", ir: "marcas", modulo: "marcas",
     texto: "Al llegar y al irse de la escuela, toque “Marcar entrada” o “Marcar salida” en Inicio. Se usa la ubicación del teléfono: el navegador le pedirá permiso la primera vez." },
-  { id: "2026-12-09-marcas-admin", rol: "admin", fecha: "2026-12-09", titulo: "Entrada y salida de docentes", ir: "docentes", modulo: "marcas",
-    texto: "En Gestión curricular → Entrada y salida guarde la ubicación de la escuela (estando allí) y vea las horas de cada docente del mes, en Excel o PDF." },
+  { id: "2026-12-09-marcas-admin", rol: "admin", fecha: "2026-12-09", titulo: "Entrada y salida de docentes", ir: "rh_ubicacion", modulo: "marcas",
+    texto: "En Recursos humanos → Ubicación y código QR guarde la ubicación de la escuela (estando allí) y vea las horas de cada docente del mes, en Excel o PDF." },
   // ── Publicado el 24-nov-2026 ──
   { id: "2026-11-24-inicio", rol: "admin", fecha: "2026-11-24", titulo: "Inicio renovado con el resumen del mes", ir: "dashboard",
     texto: "Al entrar ve planilla, servicios, la meta del mes y cuánto se ha cobrado, cuánto entró y cuánto falta, junto con las alertas del sistema." },
@@ -82,7 +84,7 @@ export const PASOS_ADMIN = [
   { objetivo: "g-escuela", menu: true, titulo: "Menú con tarjetas", texto: "Toque el nombre de un grupo y verá todas sus pantallas en tarjetas grandes. La flechita ▶ de la derecha solo abre o cierra la lista." },
   { objetivo: "g-escuela", menu: true, titulo: "Escuela y alumnado", texto: "Secciones, maestros, matrícula de alumnos y, si está activa, la gestión curricular: solicitudes, asistencia, reflections, check list y bitácoras." },
   { objetivo: "g-marketing_g", menu: true, titulo: "Marketing", texto: "La relación con las familias: novedades, avisos, bienvenidas, encuesta de satisfacción, bajas, el informe de las encuestas y la página web." },
-  { objetivo: "g-rrhh_g", menu: true, modulo: "rrhh", titulo: "Recursos humanos", texto: "El personal: horas de entrada y salida de cada docente, quién pasa lista y los resultados de Marketing en gráficas." },
+  { objetivo: "g-rrhh_g", menu: true, titulo: "Recursos humanos", texto: "El personal: entrada y salida de cada docente (con la ubicación de la escuela y el código QR para marcar), quién pasa lista y los resultados de Marketing en gráficas." },
   { objetivo: "g-cobros", menu: true, titulo: "Cobros", texto: "Facturas y pagos de mensualidades, el historial de cada alumno y, según lo que tenga activo, recordatorios, materiales y graduación." },
   { objetivo: "g-finanzas_g", menu: true, titulo: "Finanzas", texto: "Alertas, gastos, deudas y caja, ingresos extra y reportes. Puede ver los números en Vista sencilla o Vista Excel y descargarlos en Excel o PDF con el logo." },
   { objetivo: "g-contab_g", menu: true, modulo: "contabilidad", titulo: "Contabilidad", texto: "Estados financieros, libro diario y mayor, balanza, antigüedad de saldos, ajustes, apertura y cierre de mes. Todo se descarga en Excel o PDF formal." },
