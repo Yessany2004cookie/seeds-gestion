@@ -95,7 +95,7 @@ export default async function handler(req, res) {
   } catch (error) {
     let mensaje = "No se pudo hacer el análisis. Intenta de nuevo.";
     if (error instanceof SyntaxError) mensaje = "La IA respondió en un formato inesperado. Intenta de nuevo.";
-    else if (error instanceof Anthropic.AuthenticationError) mensaje = "La clave ANTHROPIC_API_KEY configurada en Vercel no es válida.";
+    else if (error instanceof Anthropic.AuthenticationError) mensaje = "La clave ANTHROPIC_API_KEY configurada en Vercel no es válida. Cámbiela en Vercel → Settings → Environment Variables y vuelva a publicar.";
     else if (error instanceof Anthropic.RateLimitError) mensaje = "La IA está ocupada. Espera un momento y vuelve a intentar.";
     else if (error instanceof Anthropic.BadRequestError) mensaje = `La IA rechazó la solicitud: ${error.message}`;
     else if (error instanceof Anthropic.NotFoundError) mensaje = `El modelo ${MODELO} no está disponible para esta clave.`;
