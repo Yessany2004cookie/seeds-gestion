@@ -18,7 +18,7 @@
 // ════════════════════════════════════════════════════════════
 import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "./supabaseClient";
-import { ExternalLink, Upload, History, Save, Undo2, ImageOff, Globe, Monitor, Smartphone, MousePointer2, Navigation, EyeOff, Eye, Copy, Trash2, Code2, Type, Image as ImageIcon, X, ListChecks, LayoutList, Palette, Plus, ArrowUp, ArrowDown, Pencil, ShieldCheck, Link2, Video } from "lucide-react";
+import { ExternalLink, Upload, History, Save, Undo2, ImageOff, Globe, Monitor, Smartphone, MousePointer2, Navigation, EyeOff, Eye, Copy, Trash2, Code2, Type, Image as ImageIcon, X, ListChecks, LayoutList, Palette, Plus, ArrowUp, ArrowDown, Pencil, ShieldCheck, Link2, Video, Maximize2, Minimize2, PanelRightClose, PanelRightOpen } from "lucide-react";
 import { APLICAR_JS, SECCIONES_CSS, normalizarRuta } from "./webAplicar";
 import { SECCIONES, nuevoId } from "./webSecciones";
 import "./resumenMes.css";
@@ -513,6 +513,8 @@ export function PaginaWeb({ showToast }) {
   const [verPermisos, setVerPermisos] = useState(false);
   const [guardando, setGuardando] = useState(false);
   const [movilVer, setMovilVer] = useState(true);
+  const [grande, setGrande] = useState(false);
+  const [sinPanel, setSinPanel] = useState(false);
   const [carga, setCarga] = useState(0);
   const [rev, setRev] = useState(0);
   const marco = useRef(null);
@@ -526,6 +528,16 @@ export function PaginaWeb({ showToast }) {
     const f = (e) => { e.preventDefault(); e.returnValue = ""; };
     window.addEventListener("beforeunload", f); return () => window.removeEventListener("beforeunload", f);
   }, [cambiado]);
+
+  // Pantalla completa: el editor tapa el menú y las barras del sistema
+  useEffect(() => {
+    if (!grande) { setSinPanel(false); return; }
+    const antes = document.body.style.overflow; document.body.style.overflow = "hidden";
+    const f = (e) => { if (e.key === "Escape" && !biblio) setGrande(false); };
+    window.addEventListener("keydown", f);
+    return () => { document.body.style.overflow = antes; window.removeEventListener("keydown", f); };
+  }, [grande, biblio]);
+  useEffect(() => { if (sel || secSel) setSinPanel(false); }, [sel, secSel]);
 
   const setDatos = (d) => { estado.current.datos = d; setBorrador(d); };
   const ponerLista = (l) => { const d = estado.current.datos; setDatos({ ...d, paginas: { ...d.paginas, [estado.current.ruta]: l } }); };
@@ -710,7 +722,7 @@ export function PaginaWeb({ showToast }) {
   const pestanas = [["secciones", LayoutList, "Secciones"], ["diseno", Palette, "Diseño"], ["cambios", ListChecks, "Cambios"], ...(verCodigo ? [["codigo", Code2, "Código"]] : [])];
 
   return (
-    <div className={"pw nav-pagina pw-constructor" + (movilVer ? " ver-previa" : "") + (verCodigo ? " pw-dev" : "")}>
+    <div className={"pw nav-pagina pw-constructor" + (movilVer ? " ver-previa" : "") + (verCodigo ? " pw-dev" : "") + (grande ? " pw-grande" : "") + (grande && sinPanel ? " pw-sin-panel" : "")}>
       <header className="nav-encabezado pw-enc">
         <div>
           <div className="nav-eyebrow"><Globe size={14} />Página web · {total} {total === 1 ? "cambio" : "cambios"} · {fila.updated_at ? `publicado ${fechaHora(fila.updated_at)}${fila.updated_por ? " por " + fila.updated_por : ""}` : "sin cambios publicados"}</div>
@@ -742,6 +754,11 @@ export function PaginaWeb({ showToast }) {
         <div className="pw-opc pw-solo-pc">
           <button type="button" className={ancho === "pc" ? "on" : ""} onClick={() => setAncho("pc")}><Monitor size={15} />Computadora</button>
           <button type="button" className={ancho === "tel" ? "on" : ""} onClick={() => setAncho("tel")}><Smartphone size={15} />Teléfono</button>
+        </div>
+        <div className="pw-barra-der">
+          {grande && <button type="button" className="dm-btn sec pw-solo-pc" onClick={() => setSinPanel((v) => !v)} aria-pressed={sinPanel}>{sinPanel ? <PanelRightOpen size={15} /> : <PanelRightClose size={15} />}{sinPanel ? "Mostrar panel" : "Ocultar panel"}</button>}
+          {grande && <button type="button" className="dm-btn nar" onClick={guardar} disabled={!cambiado || guardando}><Save size={15} />{guardando ? "Publicando…" : <><span className="pw-largo">Guardar y publicar</span><span className="pw-corto">Publicar</span></>}</button>}
+          <button type="button" className={"dm-btn sec pw-btn-grande" + (grande ? " on" : "")} onClick={() => setGrande((v) => !v)} aria-pressed={grande} title={grande ? "Volver al tamaño normal (Esc)" : "Usar toda la pantalla para editar"}>{grande ? <Minimize2 size={15} /> : <Maximize2 size={15} />}{grande ? <><span className="pw-largo">Salir de pantalla completa</span><span className="pw-corto">Salir</span></> : "Pantalla completa"}</button>
         </div>
       </div>
 
