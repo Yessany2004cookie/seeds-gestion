@@ -75,3 +75,21 @@ html[data-fondo="oscuro"] .sd-flecha { color: #F2A56B; }
 .sd-nota { margin-top: 8px; font-size: 11px; color: var(--sd-suave); line-height: 1.4; }
 .sd-mant { margin: 6px 0 2px 14px; padding-left: 10px; border-left: 2px solid #2F8A8A55; }
 .sd-mant-f { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; font-size: 12px; padding: 2px 0; }
+
+/* Sueldos de oficina (barra arriba de las tarjetas) */
+.sd-ofi { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; margin: 0 0 14px; padding: 10px 14px; border-radius: 12px;
+  background: var(--sup, #fff); border: 1px solid var(--borde, #E2E8F0); border-left: 3px solid #D9641E; box-shadow: 0 2px 8px rgba(15, 23, 42, .05);
+  font-family: Inter, system-ui, sans-serif; font-size: 13px; color: var(--texto, #1F2937); }
+.sd-ofi-txt { flex: 1; min-width: 220px; line-height: 1.7; }
+.sd-ofi-tit { font-family: Manrope, Inter, sans-serif; font-weight: 600; color: var(--suave, #5B6576); }
+.sd-ofi-it { display: inline-block; margin-right: 14px; white-space: nowrap; }
+.sd-ofi-it b { font-weight: 600; }
+.sd-ofi-btn { border: 0; border-radius: 8px; padding: 7px 14px; background: #D9641E; color: #fff; font: 600 12.5px Inter, sans-serif; cursor: pointer; }
+.sd-ofi-btn.sec { background: transparent; color: #C2541A; border: 1px solid rgba(217, 100, 30, .45); }
+html[data-fondo="oscuro"] .sd-ofi-btn.sec { color: #F2A56B; }
+.sd-ofi-ed { flex-direction: column; align-items: stretch; gap: 8px; }
+.sd-ofi-fila { display: flex; gap: 8px; align-items: center; }
+.sd-ofi-fila input { flex: 0 1 320px; min-width: 0; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--borde, #D1D5DB); background: var(--sup, #fff); color: var(--texto, #1F2937); font: 400 13px Inter, sans-serif; }
+.sd-ofi-fila input.sd-cifra { flex: 0 0 120px; font-family: "IBM Plex Mono", Consolas, monospace; text-align: right; }
+.sd-ofi-quitar { border: 0; background: none; color: #A33A3A; font-size: 20px; cursor: pointer; width: 32px; height: 32px; }
+.sd-ofi-acc { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
