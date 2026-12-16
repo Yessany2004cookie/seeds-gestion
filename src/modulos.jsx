@@ -69,7 +69,7 @@ export function useModulos(session) {
 }
 
 // Panel con un interruptor por módulo (en Sistema y respaldos)
-export function ModulosPanel({ showToast }) {
+export function ModulosPanel({ showToast, sinMarco }) {
   const { listo, apagados: lista, activo } = useModulos(true);
   const [guardando, setGuardando] = useState(null);
   const [apagar, setApagar] = useState(null);
@@ -91,8 +91,8 @@ export function ModulosPanel({ showToast }) {
     if (motivo) showToast(motivo, "error");
   };
   return (
-    <div style={card}>
-      <h3 style={{ fontSize: 14, fontWeight: 700, color: "#1E293B", margin: "0 0 6px" }}>🧩 Módulos del sistema</h3>
+    <div style={sinMarco ? undefined : card}>
+      {!sinMarco && <h3 style={{ fontSize: 14, fontWeight: 700, color: "#1E293B", margin: "0 0 6px" }}>Módulos del sistema</h3>}
       <p style={{ fontSize: 13, color: "#475569", margin: "0 0 12px" }}>Encienda solo lo que esta institución usa. Al apagar un módulo desaparece del menú, del recorrido guiado y de las alertas. <strong>No se borra ningún dato</strong>: si lo vuelve a encender, todo está como estaba.</p>
       {!listo ? <div style={{ fontSize: 13, color: "#94A3B8" }}>Cargando…</div> : MODULOS.map((m) => {
         const propio = !lista.includes(m.id);
@@ -105,7 +105,7 @@ export function ModulosPanel({ showToast }) {
               <div style={{ fontSize: 12, color: "#64748B", marginTop: 2 }}>{padreApagado ? "Se apagó junto con el Portal de docentes." : m.texto}</div>
             </div>
             <button role="switch" aria-checked={on} aria-label={m.titulo} disabled={!!guardando || padreApagado} onClick={() => cambiar(m.id)}
-              style={{ flexShrink: 0, width: 46, height: 26, borderRadius: 13, border: "none", padding: 3, cursor: guardando || padreApagado ? "default" : "pointer", background: on ? "#059669" : "#CBD5E1", transition: "background .2s", display: "flex", justifyContent: on ? "flex-end" : "flex-start" }}>
+              style={{ flexShrink: 0, width: 46, height: 26, borderRadius: 13, border: "none", padding: 3, cursor: guardando || padreApagado ? "default" : "pointer", background: on ? "#D9641E" : "#CBD5E1", transition: "background .2s", display: "flex", justifyContent: on ? "flex-end" : "flex-start" }}>
               <span style={{ width: 20, height: 20, borderRadius: "50%", background: "#fff", boxShadow: "0 1px 3px rgba(0,0,0,.25)", display: "block" }} />
             </button>
           </div>
@@ -114,7 +114,7 @@ export function ModulosPanel({ showToast }) {
       {apagar && <ConfirmarConClave titulo={`Apagar «${apagar.titulo}»`} que="apagar un módulo"
         consecuencia={<>El módulo <strong>{apagar.titulo}</strong> desaparecerá del menú, del recorrido y de las alertas para todos{apagar.id === "docentes" ? ", y los maestros no podrán entrar a su portal" : ""}. <strong>No se borra ningún dato</strong>: si lo vuelve a encender, todo está como estaba.</>}
         textoBoton="Apagar módulo" accion={(c) => guardar(apagar.id, c)} onCerrar={() => setApagar(null)} />}
-      <div style={{ fontSize: 11.5, color: "#94A3B8", marginTop: 8 }}>🔒 Para apagar un módulo se pide la clave de seguridad. Siempre encendidos: Inicio, Secciones, Maestros, Matrícula, Facturas y pagos, Historial, Gastos y caja, Reportes y Configuración.</div>
+      <div style={{ fontSize: 11.5, color: "#94A3B8", marginTop: 8 }}>Para apagar un módulo se pide la clave de seguridad. Siempre encendidos: Inicio, Secciones, Maestros, Matrícula, Facturas y pagos, Historial, Gastos y caja, Reportes y Configuración. Para decidir qué ve cada persona use Configuración → Usuarios y permisos.</div>
     </div>
   );
 }

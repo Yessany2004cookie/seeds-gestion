@@ -26,12 +26,14 @@ import { deudoresDelMes } from "./deudoresMes";
 import { useMarca, LogoEditable, TextoEditable, guardarMarca, guardarEtiqueta, mostrarPestana, ocultarPestana, ConfirmarConClave, PersonalizarPanel, ClaveSeguridadPanel, PESTANAS_FIJAS } from "./marca";
 import { DocenteApp, PESTANAS_DOCENTE, PantallaMensaje, AdminDocentesPage, AccesoDocente, useAccesosDocentes, AvisoActivarModulo, AlertasInactividad } from "./docentes";
 import { qrPendiente, AjustesMarcas } from "./marcasDocentes";
+import { UsuariosPermisosPage, Desplegable, CabeceraConfig, clavePermiso } from "./configuracion";
 import {
   LogIn, LogOut, Users, BookOpen, FileText, CreditCard, Bell,
   Plus, Trash2, Edit, Search, Calendar, X, Eye,
   Send, Home, UserPlus, GraduationCap, Phone, Mail, DollarSign,
   Check, AlertCircle, Menu, RefreshCw, Download, Upload, Award, MessageCircle, Sparkles, ClipboardList,
   ChevronLeft as AtrasIcon, TrendingUp, Heart, Briefcase, Newspaper, MapPin,
+  UserCog, Settings, Building2, Landmark, Layers, Palette, Lock, Puzzle, HardDrive, Database, UserCircle,
 } from "lucide-react";
 
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
@@ -773,7 +775,13 @@ export default function App() {
   const [personalizando, setPersonalizando] = useState(false);
   const [ocultarPest, setOcultarPest] = useState(null);
   useEffect(() => { document.title = marca.nombreO("Seeds English School") + " · " + marca.subtituloO("Sistema de Gestión"); }, [marca.nombre, marca.subtitulo]);
-  const recorrido = useRecorrido(rol.estado==="admin"&&!vistaDocente&&modulos.listo?session:null, "admin", (n)=>modulos.activo(n.modulo));
+  // Con acceso por permisos solo se avisan las novedades de pantallas que puede ver
+  const novedadVisible = useRef(()=>true);
+  const recorrido = useRecorrido(rol.estado==="admin"&&!vistaDocente&&modulos.listo?session:null, "admin", (n)=>modulos.activo(n.modulo)&&novedadVisible.current(n));
+  // Acceso por permisos (Configuración → Usuarios y permisos): null = administración completa.
+  // Si no, la lista de pantallas que puede ver ("cobros.facturas", …).
+  const permisos = rol.perfil?.rol==="personal" ? (Array.isArray(rol.perfil.permisos)?rol.perfil.permisos:[]) : null;
+  const puede = (grupoId, paginaId) => !permisos || permisos.includes(clavePermiso(grupoId, paginaId));
   const cambiarVista = (docente) => { setVistaDocente(docente); try{localStorage.setItem("seeds_vista",docente?"docente":"admin");}catch(e){} };
 
   const showToast = (msg, type="success") => { setToast({msg,type}); setTimeout(()=>setToast(null),3500); };
@@ -823,6 +831,7 @@ export default function App() {
       if (!vivo) return;
       if (error) setRol({ estado: "admin", perfil: null });
       else if (!perfil) setRol({ estado: "sin_acceso", perfil: null });
+      // "personal" (Acceso por permisos) usa el panel de administración, solo con lo marcado
       else setRol({ estado: perfil.rol === "docente" ? "docente" : perfil.rol === "marketing" ? "marketing" : perfil.rol === "rrhh" ? "rrhh" : "admin", perfil });
     });
     return () => { vivo = false; };
@@ -833,7 +842,7 @@ export default function App() {
   useEffect(() => { if (rol.estado==="admin" && rol.perfil?.maestro_id && qrPendiente()) cambiarVista(true); }, [rol.estado, rol.perfil?.maestro_id]); // eslint-disable-line
 
   // Contador de tiempo de trabajo real (solo en el panel de administración)
-  useContadorUso({ activo: !!session && rol.estado==="admin" && modulos.listo && modulos.activo("contador") && !(rol.perfil?.maestro_id && vistaDocente), seccion: page, userId: session?.user?.id });
+  useContadorUso({ activo: !!session && rol.estado==="admin" && !permisos && modulos.listo && modulos.activo("contador") && !(rol.perfil?.maestro_id && vistaDocente), seccion: page, userId: session?.user?.id });
 
   const logout = async () => { await supabase.auth.signOut(); setSession(null); };
 
@@ -875,9 +884,13 @@ export default function App() {
       {id:"c_mayor",label:"Libro mayor",icon:FileText},{id:"c_balanza",label:"Balanza de comprobación",icon:Check},
       {id:"c_antiguedad",label:"Antigüedad de saldos",icon:Calendar},{id:"c_ajustes",label:"Asientos de ajuste",icon:Edit},{id:"c_cierre",label:"Cierre de mes",icon:Check},
       {id:"c_apertura",label:"Apertura",icon:Edit},{id:"c_catalogo",label:"Catálogo de cuentas",icon:ClipboardList}]},
-    {id:"sistema_g",label:"Configuración",icon:Edit,items:[
-      {id:"config",label:"Configuración",icon:Edit},{id:"sistema",label:"Sistema y respaldos",icon:LogIn}]},
+    {id:"sistema_g",label:"Configuración",icon:Settings,items:[
+      {id:"usuarios",label:"Usuarios y permisos",icon:UserCog},{id:"config",label:"Sucursales y secciones",icon:Building2},{id:"sistema",label:"Sistema y respaldos",icon:HardDrive}]},
   ].map(g=>modulos.activo(g.modulo)?{...g,label:g.label&&marca.etiqueta("g:"+g.id,g.label),items:g.items.filter(it=>modulos.activo(it.modulo)).map(it=>({...it,labelOriginal:it.label,label:marca.etiqueta("n:"+it.id,it.label),grupoId:g.id}))}:null).filter(g=>g&&g.items.length);
+  // Lo que se puede repartir en Usuarios y permisos (Configuración queda solo para administración completa)
+  const GRUPOS_PERMISOS = GRUPOS_TODOS.filter(g=>g.id!=="sistema_g").map(g=>({...g,items:g.items.map(it=>({...it,label:it.labelOriginal||it.label}))}));
+  // Acceso por permisos: solo las pantallas marcadas (Configuración nunca)
+  if (permisos) { for (let i=GRUPOS_TODOS.length-1;i>=0;i--) { const g=GRUPOS_TODOS[i]; g.items=g.id==="sistema_g"?[]:g.items.filter(it=>puede(g.id,it.id)); if(!g.items.length) GRUPOS_TODOS.splice(i,1); } }
   // Pestañas ocultas: no se ven en el menú (al personalizar se ven en gris para poder mostrarlas)
   const GRUPOS = GRUPOS_TODOS.map(g=>({...g,items:g.items.filter(it=>personalizando||!marca.oculta(it.id))})).filter(g=>g.items.length);
   const NAV = GRUPOS_TODOS.flatMap(g=>g.items.filter(it=>!marca.oculta(it.id)).map(it=>({...it,grupo:g.label})));
@@ -885,7 +898,9 @@ export default function App() {
   // Las categorías también son páginas: "grupo:<id>" muestra sus tarjetas de navegación
   const grupoDe = (p) => typeof p==="string"&&p.startsWith("grupo:") ? GRUPOS_TODOS.map(g=>({...g,items:g.items.filter(it=>!marca.oculta(it.id))})).find(g=>g.label&&g.items.length&&"grupo:"+g.id===p) : null;
   const grupoPagina = grupoDe(page);
-  const pageVisible = NAV.some(n=>n.id===page)||grupoPagina ? page : "dashboard";
+  const pageVisible = NAV.some(n=>n.id===page)||grupoPagina ? page : (NAV.some(n=>n.id==="dashboard") ? "dashboard" : NAV[0]?.id);
+  const paginaPermitida = (id) => !id || NAV.some(n=>n.id===id) || (typeof id==="string" && id.startsWith("grupo:") && !!grupoDe(id));
+  novedadVisible.current = (n) => !permisos || (!!n.ir && paginaPermitida(n.ir));
 
   // Vista de datos filtrada por la sucursal activa.
   // Como la sucursal vive en la sección, filtramos secciones y de ahí todo lo demás.
@@ -916,7 +931,7 @@ export default function App() {
   // Las pantallas de Marketing se enlazan entre sí (p. ej. Avisos → Bienvenida)
   const irMarketing = (t) => setPage(t==="novedades"?"marketing":"mk_"+t);
   const pageMap = {
-    dashboard:<Dashboard data={dataSuc} setPage={setPage} loadData={loadData} showToast={showToast}/>,
+    dashboard:<Dashboard data={dataSuc} setPage={setPage} loadData={loadData} showToast={showToast} ver={permisos?paginaPermitida:undefined}/>,
     secciones:<SeccionesPage {...props}/>,
     maestros:<MaestrosPage {...props}/>,
     alumnos:<AlumnosPage {...propsSuc}/>,
@@ -945,6 +960,7 @@ export default function App() {
     ...Object.fromEntries(PAGINAS_MARKETING.map(p=>["mk_"+p.id,<MarketingPanel key={p.id} data={data} showToast={showToast} tab={p.id} onTab={irMarketing}/>])),
     ...Object.fromEntries(PAGINAS_RRHH.map((p,i)=>[i?"rh_"+p.id:"rrhh",<RecursosHumanosPanel key={p.id} showToast={showToast} tab={p.id} admin={modulos.activo("marcas")?data:null}/>])),
     rh_ubicacion:<AjustesMarcas showToast={showToast}/>,
+    usuarios:<UsuariosPermisosPage grupos={GRUPOS_PERMISOS} session={session} showToast={showToast}/>,
     config:<ConfiguracionPage {...props}/>,
     sistema:<SistemaPage data={data} loadData={loadData} showToast={showToast} session={session}
       personalizar={{grupos:GRUPOS_TODOS.filter(g=>g.label),pestanas:GRUPOS_TODOS.flatMap(g=>g.items),pestanasDocente:modulos.activo("docentes")?PESTANAS_DOCENTE.filter(n=>modulos.activo(n.modulo)):[],onEditarMenu:()=>{setPersonalizando(true);setSidebarOpen(true);}}}/>,
@@ -957,7 +973,7 @@ export default function App() {
       {sidebarOpen&&<div onClick={()=>setSidebarOpen(false)} style={{position:"fixed",inset:0,background:"rgba(15,23,42,0.25)",backdropFilter:"blur(4px)",WebkitBackdropFilter:"blur(4px)",zIndex:40}}/>}
       <aside className="vidrio-menu" style={{position:"fixed",left:sidebarOpen?10:-280,top:10,bottom:10,width:240,color:"#fff",zIndex:50,transition:"left 0.25s cubic-bezier(.2,.8,.2,1)",display:"flex",flexDirection:"column",borderRadius:6,overflow:"hidden",...(window.innerWidth>768?{position:"relative",left:0,top:0,bottom:0,margin:0,borderRadius:0}:{})}}>
         <div style={{position:"relative",padding:"20px 16px",borderBottom:"1px solid rgba(255,255,255,.08)",display:"flex",flexDirection:"column",alignItems:"center",gap:8,background:personalizando?"rgba(217,100,30,.12)":"transparent"}}>
-          {!personalizando&&<button data-tour="personalizar" onClick={()=>setPersonalizando(true)} title="Personalizar logo, nombre y pestañas" aria-label="Personalizar" style={{position:"absolute",top:8,right:8,background:"rgba(255,255,255,.08)",border:"1px solid rgba(255,255,255,.15)",borderRadius:3,color:"#C9D2E0",cursor:"pointer",fontSize:11,padding:"3px 7px",fontFamily:"inherit"}}>✏️</button>}
+          {!personalizando&&!permisos&&<button data-tour="personalizar" onClick={()=>setPersonalizando(true)} title="Personalizar logo, nombre y pestañas" aria-label="Personalizar" style={{position:"absolute",top:8,right:8,background:"rgba(255,255,255,.08)",border:"1px solid rgba(255,255,255,.15)",borderRadius:3,color:"#C9D2E0",cursor:"pointer",fontSize:11,padding:"3px 7px",fontFamily:"inherit"}}>✏️</button>}
           <LogoEditable src={marca.logoSrc} editando={personalizando} tam={96} showToast={showToast}/>
           <div style={{textAlign:"center",width:"100%"}}>
             <div className="titulo-marca" style={{fontWeight:700,fontSize:17,color:"#fff",letterSpacing:.3}}><TextoEditable oscuro editando={personalizando} valor={marca.nombreO("Seeds English")} max={50} titulo="Cambiar nombre de la institución" onGuardar={t=>guardarMarca({nombre:t.trim()||null},showToast,"Nombre actualizado")} estilo={{color:"#fff"}}/></div>
@@ -1011,17 +1027,17 @@ export default function App() {
               </select>
             </div>}
             {rol.perfil?.maestro_id&&modulos.activo("docentes")&&<button className="boton-vista-docente" onClick={()=>cambiarVista(true)} title="Cambiar a la vista docente" aria-label="Vista docente" style={{display:"flex",alignItems:"center",gap:6,background:"#fff",border:"1px solid #E7B48F",borderRadius:4,cursor:"pointer",padding:"5px 10px",color:"#C2571A",fontSize:12,fontWeight:600,fontFamily:"inherit"}}><GraduationCap size={14}/><span className="txt-vista-docente">Vista docente</span></button>}
-            {modulos.activo("contador")&&<ContadorVisible/>}
+            {modulos.activo("contador")&&!permisos&&<ContadorVisible/>}
             <SelectorFondo/>
             <BotonAyuda onClick={recorrido.abrir}/>
             <button data-tour="refrescar" className="boton-refrescar" onClick={()=>{loadData();showToast("Datos actualizados");}} title="Refrescar datos" aria-label="Refrescar datos" style={{background:"#fff",border:"1px solid #CDD3DC",borderRadius:4,cursor:"pointer",padding:"5px 8px",display:"flex",alignItems:"center"}}><RefreshCw size={14} color="#64748B"/></button>
             <div style={{fontSize:12,color:"#64748B"}} className="hide-mobile">{session.user.email}</div>
           </div>
         </header>
-        <div style={{flex:1,overflow:"auto",padding:20}}>{pageMap[pageVisible]}</div>
+        <div style={{flex:1,overflow:"auto",padding:20}}>{pageVisible?pageMap[pageVisible]:<div style={{...card,maxWidth:520}}><h3 style={{fontSize:16,fontWeight:700,color:"#1B2A4A",margin:"0 0 6px"}}>Todavía no tiene pantallas asignadas</h3><p style={{fontSize:13,color:"#5B6576",margin:0}}>Pida a administración que le marque los módulos que necesita en Configuración → Usuarios y permisos.</p></div>}</div>
       </main>
-      {modulos.activo("asistente")&&<AsistenteIA data={dataSuc} session={session} nombreSucursal={data.sucursales.find(s=>s.id===sucursalActiva)?.nombre||""}/>}
-      <Recorrido estado={recorrido} pasos={PASOS_ADMIN.filter(p=>modulos.activo(p.modulo))} abrirMenu={setSidebarOpen} irA={setPage}/>
+      {modulos.activo("asistente")&&!permisos&&<AsistenteIA data={dataSuc} session={session} nombreSucursal={data.sucursales.find(s=>s.id===sucursalActiva)?.nombre||""}/>}
+      <Recorrido estado={recorrido} pasos={PASOS_ADMIN.filter(p=>modulos.activo(p.modulo)&&(!permisos||(!["personalizar","asistente"].includes(p.objetivo)&&(!p.objetivo||!/^[gn]-/.test(p.objetivo)||(p.objetivo.startsWith("g-")?GRUPOS.some(g=>"g-"+g.id===p.objetivo):NAV.some(n=>"n-"+n.id===p.objetivo))))))} abrirMenu={setSidebarOpen} irA={setPage}/>
       {ocultarPest&&<ConfirmarConClave titulo={`Ocultar «${ocultarPest.label}»`} que="ocultar una pestaña"
         consecuencia={<>La pestaña <strong>{ocultarPest.label}</strong> dejará de verse en el menú para todos. <strong>No se borra ningún dato</strong>: puede volver a mostrarla al personalizar o en Configuración → Sistema y respaldos.</>}
         textoBoton="Ocultar pestaña" accion={c=>ocultarPestana(ocultarPest.id,c)} onCerrar={()=>setOcultarPest(null)} onListo={()=>showToast(`${ocultarPest.label}: oculta`)}/>}
@@ -1274,7 +1290,7 @@ function LoginPage({showToast,toast}){
 }
 
 // ── DASHBOARD ──
-function Dashboard({data,setPage,loadData,showToast}){
+function Dashboard({data,setPage,loadData,showToast,ver=()=>true}){
   const modulos=useModulos(true);
   const hoy=new Date();
   // Números de un mes (mismo criterio de siempre: Ingresos − Gastos = Ganancia)
@@ -1375,8 +1391,8 @@ function Dashboard({data,setPage,loadData,showToast}){
   const recientes=data.facturas.filter(f=>f.tipo_factura==="comprobante"&&(esActual||String(f.fecha_pago||f.fecha_emision||"").slice(0,7)===ymAct)).sort((a,b)=>String(b.fecha_pago||b.fecha_emision||"").localeCompare(String(a.fecha_pago||a.fecha_emision||""))||String(b.created_at||"").localeCompare(String(a.created_at||""))).slice(0,5)
     .map(f=>({id:f.id,numero:f.numero_factura||"—",alumno:nombreAl[f.alumno_id]||"—",mes:f.mes_correspondiente,fecha:fmtF(f.fecha_pago||f.fecha_emision),monto:(Number(f.monto_total)||0)+moraCobrada(f)}));
   return(<div>
-    {modulos.activo("asistencia")&&<AlertasInactividad data={data} loadData={loadData} showToast={showToast}/>}
-    <AvisoNovedadesInicio data={data} setPage={setPage}/>
+    {modulos.activo("asistencia")&&ver("alumnos")&&<AlertasInactividad data={data} loadData={loadData} showToast={showToast}/>}
+    {ver("marketing")&&<AvisoNovedadesInicio data={data} setPage={setPage}/>}
     <InicioSoft kpis={kpis} meses={meses} cobros={cobros} secciones={secciones} recientes={recientes} mes={act.nombre} irA={setPage} saldoMes={saldoMes} sinApertura={sinApertura}
       opcionesMes={opcionesMes} atras={atras} setAtras={setAtras}/>
     <ResumenMesInicio data={data} setPage={setPage} verAlertas={modulos.activo("alertas")}/>
@@ -3121,7 +3137,7 @@ function SistemaPage({data,loadData,showToast,session,personalizar}){
     const a=document.createElement('a');
     a.download=`seeds_respaldo_${new Date().toISOString().split("T")[0]}.json`;
     a.href=URL.createObjectURL(blob);a.click();
-    showToast("✓ Respaldo descargado");
+    showToast("Respaldo descargado");
   };
   const importar=async(e)=>{
     const file=e.target.files[0];if(!file)return;
@@ -3131,48 +3147,38 @@ function SistemaPage({data,loadData,showToast,session,personalizar}){
       for(const table of ["sucursales","secciones","maestros","padres","alumnos","facturas","gastos","materiales","ventas_material","conceptos_graduacion","cobros_graduacion","otros_ingresos","gastos_graduacion","deudas","cuentas_por_pagar"]){
         if(backup[table]?.length) await db.upsertMany(table,backup[table]);
       }
-      await loadData();showToast("✓ Respaldo restaurado");
+      await loadData();showToast("Respaldo restaurado");
     }catch(err){showToast("Error al restaurar: "+err.message,"error");}
     e.target.value="";
   };
-  return(<div>
-    <PersonalizarPanel showToast={showToast} {...personalizar}/>
-    <ClaveSeguridadPanel showToast={showToast}/>
-    <ModulosPanel showToast={showToast}/>
-    <div style={card}>
-      <h3 style={{fontSize:14,fontWeight:700,color:"#1E293B",margin:"0 0 10px"}}>👤 Tu cuenta</h3>
-      <p style={{fontSize:13,color:"#475569"}}>Sesión activa: <strong>{session.user.email}</strong></p>
-      <div style={{background:"#EFF6FF",borderRadius:8,padding:12,fontSize:12,color:"#1E40AF",marginTop:10}}>
-        <strong>¿Cómo agregar más usuarios (secretaria, maestros)?</strong><br/>
-        1. Entra a tu proyecto en <strong>supabase.com</strong><br/>
-        2. Menú lateral → <strong>Authentication</strong> → <strong>Users</strong> → <strong>Add user</strong> → "Create new user"<br/>
-        3. Pon su correo y contraseña → listo, ya puede entrar a la app
-      </div>
-    </div>
-    <div style={card}>
-      <h3 style={{fontSize:14,fontWeight:700,color:"#1E293B",margin:"0 0 10px"}}>💾 Respaldos</h3>
-      <p style={{fontSize:13,color:"#475569",marginBottom:12}}>Tus datos viven seguros en Supabase (nube) y se copian solos una vez al mes. Aun así, de vez en cuando descarga un respaldo y guárdalo en tu computadora como protección extra.</p>
-      <div style={{display:"flex",gap:10,flexWrap:"wrap"}}>
-        <button onClick={exportar} style={btn("#059669")}><Download size={15}/>Descargar respaldo</button>
-        <label style={{...btn("#2563EB"),cursor:"pointer"}}><Upload size={15}/>Restaurar respaldo<input type="file" accept=".json" onChange={importar} style={{display:"none"}}/></label>
+  const datos=[[data.alumnos.length,"alumnos"],[data.secciones.length,"secciones"],[data.facturas.length,"facturas"],[data.gastos.length,"gastos"],[data.maestros.length,"maestros"],[(data.otros_ingresos||[]).length,"ingresos extra"],[(data.gastos_graduacion||[]).length,"gastos de graduación"]];
+  return(<div className="cf-pagina">
+    <CabeceraConfig titulo="Sistema y respaldos" texto="Respaldos de la información, módulos activos, clave de seguridad y la apariencia del sistema. Abra cada bloque para ver sus opciones."/>
+    <Desplegable icono={HardDrive} titulo="Respaldos" texto="Copias automáticas cada mes y descargas a su computadora." abierto>
+      <p className="cf-p">Sus datos viven seguros en Supabase (nube) y se copian solos una vez al mes. Aun así, de vez en cuando descargue un respaldo y guárdelo en su computadora como protección extra.</p>
+      <div style={{display:"flex",gap:10,flexWrap:"wrap",marginTop:12}}>
+        <button onClick={exportar} style={btn()}><Download size={15}/>Descargar respaldo</button>
+        <label style={{...btnO,cursor:"pointer"}} className="cf-secundario"><Upload size={15}/>Restaurar respaldo<input type="file" accept=".json" onChange={importar} style={{display:"none"}}/></label>
       </div>
       <RespaldosAutomaticos showToast={showToast}/>
-      <div style={{background:"#FEF3C7",borderRadius:8,padding:12,fontSize:12,color:"#92400E",marginTop:14}}>
-        ⚠️ <strong>Importante (plan gratuito de Supabase):</strong> si nadie entra a la app durante 7 días seguidos, Supabase "pausa" el proyecto (los datos NO se borran, solo se pausa). Para reactivarlo: entra a supabase.com → tu proyecto → botón "Restore". Con uso diario de la escuela esto no pasa; solo pendiente en vacaciones largas.
-      </div>
-    </div>
-    <div style={card}>
-      <h3 style={{fontSize:14,fontWeight:700,color:"#1E293B",margin:"0 0 10px"}}>📊 Datos actuales</h3>
-      <div style={{display:"flex",gap:10,flexWrap:"wrap",fontSize:12}}>
-        <span style={badge("#2563EB")}>{data.alumnos.length} alumnos</span>
-        <span style={badge("#F97316")}>{data.secciones.length} secciones</span>
-        <span style={badge("#059669")}>{data.facturas.length} facturas</span>
-        <span style={badge("#7C3AED")}>{data.gastos.length} gastos</span>
-        <span style={badge("#64748B")}>{data.maestros.length} maestros</span>
-        <span style={badge("#059669")}>{(data.otros_ingresos||[]).length} ingresos extra</span>
-        <span style={badge("#7C3AED")}>{(data.gastos_graduacion||[]).length} gastos graduación</span>
-      </div>
-    </div>
+      <div className="cf-nota" style={{marginTop:14}}><AlertCircle size={15}/><span><strong>Plan gratuito de Supabase:</strong> si nadie entra a la app durante 7 días seguidos, Supabase pausa el proyecto (los datos no se borran). Para reactivarlo: supabase.com → su proyecto → botón «Restore». Con el uso diario de la escuela esto no pasa; solo en vacaciones largas.</span></div>
+    </Desplegable>
+    <Desplegable icono={Puzzle} titulo="Módulos del sistema" texto="Encienda solo las partes que usa la institución. Apagar no borra datos.">
+      <ModulosPanel showToast={showToast} sinMarco/>
+    </Desplegable>
+    <Desplegable icono={Lock} titulo="Clave de seguridad" texto="Se pide para apagar un módulo u ocultar una pestaña.">
+      <ClaveSeguridadPanel showToast={showToast} sinMarco/>
+    </Desplegable>
+    <Desplegable icono={Palette} titulo="Apariencia y menú" texto="Logo, nombre de la institución y nombres de las pestañas.">
+      <PersonalizarPanel showToast={showToast} {...personalizar} sinMarco/>
+    </Desplegable>
+    <Desplegable icono={UserCircle} titulo="Su cuenta" texto={session.user.email}>
+      <p className="cf-p">Sesión activa: <strong>{session.user.email}</strong></p>
+      <p className="cf-p suave" style={{marginTop:6}}>Para dar acceso a otra persona o cambiar lo que puede ver, use Configuración → Usuarios y permisos.</p>
+    </Desplegable>
+    <Desplegable icono={Database} titulo="Datos actuales" texto="Cuántos registros tiene guardados el sistema.">
+      <div className="cf-datos">{datos.map(([n,t])=><div key={t} className="cf-dato"><b>{n.toLocaleString()}</b><span>{t}</span></div>)}</div>
+    </Desplegable>
   </div>);
 }
 
@@ -3260,123 +3266,90 @@ function ConfiguracionPage({data,loadData,showToast,sucursalActiva}){
   };
   const borrarGrad=async(id)=>{if(!confirm("¿Eliminar este concepto?"))return;try{await db.remove("conceptos_graduacion",id);await loadData();showToast("Eliminado","error");}catch(e){showToast("Error: "+e.message,"error");}};
 
-  return(<div>
-    {/* GESTIÓN DE SUCURSALES */}
-    <div style={card}>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12,flexWrap:"wrap",gap:8}}>
-        <div>
-          <h3 style={{fontSize:15,fontWeight:700,color:"#5B21B6",margin:0}}>🏢 Sucursales / Apartados</h3>
-          <p style={{fontSize:12,color:"#6D28D9",margin:"2px 0 0"}}>Separa tu operación (modalidades, campus, etc.). Cambia entre ellas con el selector de arriba.</p>
-        </div>
-        <button onClick={()=>abrirSuc()} style={btn("#7C3AED")}><Plus size={15}/>Nueva sucursal</button>
-      </div>
-      <div style={{display:"flex",flexWrap:"wrap",gap:8}}>
+  const tablaPrecios=(filas,onEditar,onBorrar,titulo)=>filas.length>0&&<div style={{overflowX:"auto"}}><table className="cf-tabla">
+    <thead><tr><th>{titulo}</th><th className="num">Precio de venta</th><th className="num">Costo</th><th className="num">Ganancia</th><th/></tr></thead>
+    <tbody>{filas.map(m=>{const g=Number(m.precio_venta)-Number(m.costo);return(<tr key={m.id}>
+      <td style={{fontWeight:600}}>{m.nombre}</td>
+      <td className="num">L {Number(m.precio_venta).toLocaleString()}</td>
+      <td className="num">L {Number(m.costo).toLocaleString()}</td>
+      <td className="num" style={{fontWeight:700}}>L {g.toLocaleString()}</td>
+      <td style={{textAlign:"right",whiteSpace:"nowrap"}}><span style={{display:"inline-flex"}}>
+        <button onClick={()=>onEditar(m)} className="cf-icono-btn" title="Editar" aria-label={"Editar "+m.nombre}><Edit size={14}/></button>
+        <button onClick={()=>onBorrar(m.id)} className="cf-icono-btn borrar" title="Eliminar" aria-label={"Eliminar "+m.nombre}><Trash2 size={14}/></button>
+      </span></td></tr>);})}</tbody>
+  </table></div>;
+
+  return(<div className="cf-pagina">
+    <CabeceraConfig titulo="Sucursales y secciones" texto="Sucursales, comisión bancaria y, para cada sección, el vencimiento del cobro, la mora, los materiales y la graduación."/>
+
+    <Desplegable icono={Building2} titulo="Sucursales" texto="Separe su operación por modalidad o campus. Cambie entre ellas con el selector de arriba." estado={`${data.sucursales.length} ${data.sucursales.length===1?"sucursal":"sucursales"}`} abierto>
+      <div className="cf-chips">
         {data.sucursales.map(s=>{
           const nSec=data.secciones.filter(sec=>sec.sucursal_id===s.id).length;
           const activa=s.id===sucursalActiva;
-          return(<div key={s.id} style={{border:activa?"2px solid #7C3AED":"1px solid #E2E8F0",borderRadius:8,padding:"8px 12px",background:activa?"#F5F3FF":"#fff",display:"flex",alignItems:"center",gap:10}}>
-            <div>
-              <div style={{fontSize:13,fontWeight:700,color:activa?"#6D28D9":"#1E293B"}}>{s.nombre}{activa?" ●":""}</div>
-              <div style={{fontSize:11,color:"#94A3B8"}}>{nSec} {nSec===1?"sección":"secciones"}</div>
-            </div>
-            <button onClick={()=>abrirSuc(s)} style={{background:"none",border:"none",cursor:"pointer",padding:3}}><Edit size={13} color="#64748B"/></button>
-            <button onClick={()=>borrarSuc(s.id)} style={{background:"none",border:"none",cursor:"pointer",padding:3}}><Trash2 size={13} color="#EF4444"/></button>
+          return(<div key={s.id} className={"cf-chip"+(activa?" on":"")}>
+            <div><div className="cf-chip-nombre">{s.nombre}</div><div className="cf-chip-sub">{nSec} {nSec===1?"sección":"secciones"}{activa?" · en uso":""}</div></div>
+            <button onClick={()=>abrirSuc(s)} className="cf-icono-btn" title="Editar" aria-label={"Editar "+s.nombre}><Edit size={14}/></button>
+            <button onClick={()=>borrarSuc(s.id)} className="cf-icono-btn borrar" title="Eliminar" aria-label={"Eliminar "+s.nombre}><Trash2 size={14}/></button>
           </div>);
         })}
       </div>
-    </div>
+      <div style={{marginTop:14}}><button onClick={()=>abrirSuc()} style={btn()}><Plus size={15}/>Nueva sucursal</button></div>
+    </Desplegable>
 
-    {/* COMISIÓN ACH (transferencias) */}
-    <div style={card}>
-      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:10}}>
-        <div style={{maxWidth:420}}>
-          <h3 style={{fontSize:15,fontWeight:700,color:"#1E293B",margin:"0 0 4px"}}>🏦 Comisión bancaria (ACH)</h3>
-          <p style={{fontSize:12,color:"#64748B",margin:0}}>Lo que te cobra el banco por cada transferencia (ej. al pagar la planilla). Al registrar un gasto podés marcar "pagué por transferencia" y se suma esta comisión. Cámbiala aquí si el banco la modifica.</p>
-          <p style={{fontSize:11,color:"#94A3B8",margin:"4px 0 0"}}>Sucursal: <strong>{sucActiva?.nombre||"—"}</strong></p>
+    <Desplegable icono={Landmark} titulo="Comisión bancaria (ACH)" texto="Lo que cobra el banco por cada transferencia, por ejemplo al pagar la planilla." estado={`L ${Number(sucActiva?.ach_monto ?? 40).toLocaleString()}`}>
+      <div className="cf-fila" style={{alignItems:"flex-end"}}>
+        <div style={{maxWidth:460}}>
+          <p className="cf-p">Al registrar un gasto puede marcar «pagué por transferencia» y se suma esta comisión. Cámbiela aquí si el banco la modifica.</p>
+          <p className="cf-p suave" style={{marginTop:4}}>Sucursal: <strong>{sucActiva?.nombre||"—"}</strong></p>
         </div>
         <div style={{display:"flex",alignItems:"flex-end",gap:8}}>
           <div>
             <label style={label}>Comisión ACH (L)</label>
             <input type="number" value={achVal} onChange={e=>setAchVal(e.target.value)} style={{...input,width:110}} placeholder="40"/>
           </div>
-          <button onClick={guardarAch} style={btn("#2563EB")}><Check size={15}/>Guardar</button>
+          <button onClick={guardarAch} style={btn()}><Check size={15}/>Guardar</button>
         </div>
       </div>
-    </div>
+    </Desplegable>
 
-    <div style={{...card,background:"#F5F3FF",border:"1px solid #DDD6FE"}}>
-      <h3 style={{fontSize:15,fontWeight:700,color:"#5B21B6",margin:"0 0 6px"}}>⚙️ Configuración de secciones — {data.sucursales.find(s=>s.id===sucursalActiva)?.nombre||""}</h3>
-      <p style={{fontSize:13,color:"#6D28D9",margin:0}}>Para cada sección de esta sucursal: vencimiento, recargo por atraso (mora) y materiales (libros, llaves) con su precio y costo.</p>
-    </div>
-
-    {seccionesSuc.length===0&&<div style={card}><p style={{fontSize:13,color:"#94A3B8",textAlign:"center"}}>Esta sucursal no tiene secciones. Créalas en la pestaña "Secciones".</p></div>}
+    <div className="cf-eyebrow" style={{margin:"22px 0 10px"}}>Secciones de {sucActiva?.nombre||"esta sucursal"}</div>
+    {seccionesSuc.length===0&&<div className="cf-vacio">Esta sucursal no tiene secciones. Créelas en Escuela y alumnado → Secciones.</div>}
 
     {seccionesSuc.map(s=>{
       const mats=data.materiales.filter(m=>m.seccion_id===s.id);
-      return(<div key={s.id} style={card}>
-        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:12,flexWrap:"wrap",gap:8}}>
-          <h3 style={{fontSize:15,fontWeight:700,color:"#1E293B",margin:0}}>📚 {s.nombre} <span style={{fontSize:12,color:"#94A3B8",fontWeight:400}}>— L {Number(s.mensualidad).toLocaleString()}/mes</span></h3>
-        </div>
-
-        {/* VENCIMIENTO Y MORA */}
-        <div style={{background:"#F8FAFC",borderRadius:8,padding:12,marginBottom:12,border:"1px solid #E2E8F0"}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",flexWrap:"wrap",gap:8}}>
+      const grads=data.conceptos_graduacion.filter(cg=>cg.seccion_id===s.id);
+      const mora=s.mora_activa===true&&Number(s.mora_porcentaje)>0;
+      return(<Desplegable key={s.id} icono={Layers} titulo={s.nombre} texto={`L ${Number(s.mensualidad).toLocaleString()} al mes · vence el día ${s.dia_vencimiento||28}${mora?` · mora ${s.mora_porcentaje}%`:""}`} estado={`${mats.length} ${mats.length===1?"material":"materiales"}`}>
+        <div className="cf-bloque">
+          <div className="cf-fila">
             <div>
-              <div style={{fontSize:13,fontWeight:700,color:"#475569"}}>📅 Vencimiento y recargo</div>
-              <div style={{fontSize:12,color:"#334155"}}>Vence el día <strong>{s.dia_vencimiento||28}</strong> de cada mes</div>
-              {s.mora_activa===true&&Number(s.mora_porcentaje)>0
-                ? <div style={{fontSize:12,color:"#059669",fontWeight:600}}>Mora: {s.mora_porcentaje}% por cada mes de atraso</div>
-                : <div style={{fontSize:12,color:"#94A3B8"}}>Sin recargo por atraso</div>}
+              <div className="cf-sub">Vencimiento y recargo</div>
+              <p className="cf-p">Vence el día <strong>{s.dia_vencimiento||28}</strong> de cada mes.</p>
+              <p className="cf-p suave">{mora?`Mora: ${s.mora_porcentaje}% por cada mes de atraso`:"Sin recargo por atraso"}</p>
             </div>
-            <button onClick={()=>abrirMora(s)} style={btnO}><Edit size={13}/>Configurar</button>
+            <button onClick={()=>abrirMora(s)} style={btnO} className="cf-secundario"><Edit size={13}/>Configurar</button>
           </div>
         </div>
-
-        {/* MATERIALES */}
-        <div style={{background:"#FFFBEB",borderRadius:8,padding:12,border:"1px solid #FDE68A"}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:mats.length?10:0,flexWrap:"wrap",gap:8}}>
-            <div style={{fontSize:13,fontWeight:700,color:"#92400E"}}>📦 Materiales de esta sección (libros, llaves)</div>
-            <button onClick={()=>abrirMat(s.id)} style={btn("#D97706")}><Plus size={13}/>Agregar material</button>
+        <div className="cf-bloque">
+          <div className="cf-fila">
+            <div className="cf-sub" style={{margin:0}}>Materiales (libros, llaves)</div>
+            <button onClick={()=>abrirMat(s.id)} style={btnO} className="cf-secundario"><Plus size={13}/>Agregar material</button>
           </div>
-          {mats.length>0&&<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
-            <thead><tr style={{borderBottom:"1px solid #FDE68A"}}>{["Material","Precio venta","Costo","Ganancia",""].map(h=><th key={h} style={{textAlign:["Precio venta","Costo","Ganancia"].includes(h)?"right":"left",padding:"5px 8px",color:"#92400E",fontWeight:600}}>{h}</th>)}</tr></thead>
-            <tbody>{mats.map(m=>{const g=Number(m.precio_venta)-Number(m.costo);return(<tr key={m.id} style={{borderBottom:"1px solid #FEF3C7"}}>
-              <td style={{padding:"5px 8px",fontWeight:600}}>{m.nombre}</td>
-              <td style={{padding:"5px 8px",textAlign:"right"}}>L {Number(m.precio_venta).toLocaleString()}</td>
-              <td style={{padding:"5px 8px",textAlign:"right",color:"#DC2626"}}>L {Number(m.costo).toLocaleString()}</td>
-              <td style={{padding:"5px 8px",textAlign:"right",fontWeight:700,color:"#059669"}}>L {g.toLocaleString()}</td>
-              <td style={{padding:"5px 8px",textAlign:"right",whiteSpace:"nowrap"}}>
-                <button onClick={()=>abrirMat(s.id,m)} style={{background:"none",border:"none",cursor:"pointer",padding:3}}><Edit size={13} color="#64748B"/></button>
-                <button onClick={()=>borrarMat(m.id)} style={{background:"none",border:"none",cursor:"pointer",padding:3}}><Trash2 size={13} color="#EF4444"/></button>
-              </td></tr>);})}</tbody>
-          </table></div>}
+          {tablaPrecios(mats,(m)=>abrirMat(s.id,m),borrarMat,"Material")}
         </div>
-
-        {/* CONCEPTOS DE GRADUACIÓN */}
-        {(()=>{const grads=data.conceptos_graduacion.filter(cg=>cg.seccion_id===s.id);return(
-        <div style={{background:"#F5F3FF",borderRadius:8,padding:12,border:"1px solid #DDD6FE",marginTop:12}}>
-          <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:grads.length?10:0,flexWrap:"wrap",gap:8}}>
-            <div style={{fontSize:13,fontWeight:700,color:"#6D28D9"}}>🎓 Graduación (certificado, entrega)</div>
-            <button onClick={()=>abrirGrad(s.id)} style={btn("#7C3AED")}><Plus size={13}/>Agregar concepto</button>
+        <div className="cf-bloque">
+          <div className="cf-fila">
+            <div className="cf-sub" style={{margin:0}}>Graduación (certificado, entrega)</div>
+            <button onClick={()=>abrirGrad(s.id)} style={btnO} className="cf-secundario"><Plus size={13}/>Agregar concepto</button>
           </div>
-          {grads.length>0&&<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:12}}>
-            <thead><tr style={{borderBottom:"1px solid #DDD6FE"}}>{["Concepto","Precio venta","Costo","Ganancia",""].map(h=><th key={h} style={{textAlign:["Precio venta","Costo","Ganancia"].includes(h)?"right":"left",padding:"5px 8px",color:"#6D28D9",fontWeight:600}}>{h}</th>)}</tr></thead>
-            <tbody>{grads.map(cg=>{const g=Number(cg.precio_venta)-Number(cg.costo);return(<tr key={cg.id} style={{borderBottom:"1px solid #EDE9FE"}}>
-              <td style={{padding:"5px 8px",fontWeight:600}}>{cg.nombre}</td>
-              <td style={{padding:"5px 8px",textAlign:"right"}}>L {Number(cg.precio_venta).toLocaleString()}</td>
-              <td style={{padding:"5px 8px",textAlign:"right",color:"#DC2626"}}>L {Number(cg.costo).toLocaleString()}</td>
-              <td style={{padding:"5px 8px",textAlign:"right",fontWeight:700,color:"#059669"}}>L {g.toLocaleString()}</td>
-              <td style={{padding:"5px 8px",textAlign:"right",whiteSpace:"nowrap"}}>
-                <button onClick={()=>abrirGrad(s.id,cg)} style={{background:"none",border:"none",cursor:"pointer",padding:3}}><Edit size={13} color="#64748B"/></button>
-                <button onClick={()=>borrarGrad(cg.id)} style={{background:"none",border:"none",cursor:"pointer",padding:3}}><Trash2 size={13} color="#EF4444"/></button>
-              </td></tr>);})}</tbody>
-          </table></div>}
-        </div>);})()}
-      </div>);
+          {tablaPrecios(grads,(cg)=>abrirGrad(s.id,cg),borrarGrad,"Concepto")}
+        </div>
+      </Desplegable>);
     })}
 
     {/* Modal vencimiento y mora */}
-    {editSec&&<Modal title="📅 Vencimiento y recargo por atraso" onClose={()=>setEditSec(null)} onSave={guardarMora}>
+    {editSec&&<Modal title="Vencimiento y recargo por atraso" onClose={()=>setEditSec(null)} onSave={guardarMora}>
       <div style={{marginBottom:16}}>
         <label style={label}>Día de vencimiento del cobro</label>
         <select value={moraForm.dia_vencimiento} onChange={e=>setMoraForm({...moraForm,dia_vencimiento:e.target.value})} style={{...input,cursor:"pointer"}}>
@@ -3398,13 +3371,13 @@ function ConfiguracionPage({data,loadData,showToast,sucursalActiva}){
     </Modal>}
 
     {/* Modal sucursal */}
-    {sucModal&&<Modal title={sucModal==="new"?"🏢 Nueva sucursal":"Editar sucursal"} onClose={()=>setSucModal(null)} onSave={guardarSuc}>
+    {sucModal&&<Modal title={sucModal==="new"?"Nueva sucursal":"Editar sucursal"} onClose={()=>setSucModal(null)} onSave={guardarSuc}>
       <Field label="Nombre" value={sucForm.nombre} onChange={v=>setSucForm({...sucForm,nombre:v})} placeholder="Ej: Seeds Online, Campus Norte"/>
       <Field label="Descripción (opcional)" value={sucForm.descripcion} onChange={v=>setSucForm({...sucForm,descripcion:v})} multiline/>
     </Modal>}
 
     {/* Modal material */}
-    {matModal&&<Modal title={matModal==="new"?"📦 Nuevo material":"Editar material"} onClose={()=>setMatModal(null)} onSave={guardarMat}>
+    {matModal&&<Modal title={matModal==="new"?"Nuevo material":"Editar material"} onClose={()=>setMatModal(null)} onSave={guardarMat}>
       <Field label="Nombre del material" value={matForm.nombre} onChange={v=>setMatForm({...matForm,nombre:v})} placeholder="Ej: Llave digital Top Notch 2"/>
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
         <Field label="Precio de venta (L)" value={matForm.precio_venta} onChange={v=>setMatForm({...matForm,precio_venta:v})} type="number" placeholder="1000"/>
@@ -3416,7 +3389,7 @@ function ConfiguracionPage({data,loadData,showToast,sucursalActiva}){
     </Modal>}
 
     {/* Modal concepto de graduación */}
-    {gradModal&&<Modal title={gradModal==="new"?"🎓 Nuevo concepto de graduación":"Editar concepto"} onClose={()=>setGradModal(null)} onSave={guardarGrad}>
+    {gradModal&&<Modal title={gradModal==="new"?"Nuevo concepto de graduación":"Editar concepto"} onClose={()=>setGradModal(null)} onSave={guardarGrad}>
       <Field label="Nombre del concepto" value={gradForm.nombre} onChange={v=>setGradForm({...gradForm,nombre:v})} placeholder="Ej: Certificado, Gastos de entrega"/>
       <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12}}>
         <Field label="Precio de venta (L)" value={gradForm.precio_venta} onChange={v=>setGradForm({...gradForm,precio_venta:v})} type="number" placeholder="300"/>

@@ -16,6 +16,9 @@ import { btn, btnO, vidrio } from "./estilo";
 //  lleva el botón "Ver" (opcional).
 // ════════════════════════════════════════════════════════════
 export const NOVEDADES = [
+  // ── Publicado el 16-dic-2026 ──
+  { id: "2026-12-16-permisos", rol: "admin", fecha: "2026-12-16", titulo: "Permisos por usuario y Configuración ordenada", ir: "usuarios",
+    texto: "En Configuración → Usuarios y permisos elige qué puede ver cada persona: marque módulos completos o pantalla por pantalla. Configuración ahora se ordena en bloques que se abren y se cierran." },
   { id: "2026-12-15-marcas-rrhh", rol: "admin", fecha: "2026-12-15", titulo: "Entrada y salida ahora está en Recursos humanos", ir: "rrhh", modulo: "marcas",
     texto: "Ya no está en Gestión curricular. En Recursos humanos → Entrada y salida ve las gráficas y el detalle de cada marca, y en Ubicación y código QR guarda la ubicación de la escuela e imprime el cartel." },
   // ── Publicado el 15-dic-2026 ──
@@ -88,7 +91,7 @@ export const PASOS_ADMIN = [
   { objetivo: "g-cobros", menu: true, titulo: "Cobros", texto: "Facturas y pagos de mensualidades, el historial de cada alumno y, según lo que tenga activo, recordatorios, materiales y graduación." },
   { objetivo: "g-finanzas_g", menu: true, titulo: "Finanzas", texto: "Alertas, gastos, deudas y caja, ingresos extra y reportes. Puede ver los números en Vista sencilla o Vista Excel y descargarlos en Excel o PDF con el logo." },
   { objetivo: "g-contab_g", menu: true, modulo: "contabilidad", titulo: "Contabilidad", texto: "Estados financieros, libro diario y mayor, balanza, antigüedad de saldos, ajustes, apertura y cierre de mes. Todo se descarga en Excel o PDF formal." },
-  { objetivo: "g-sistema_g", menu: true, titulo: "Configuración", texto: "Datos de la institución y accesos. En Sistema y respaldos enciende o apaga módulos y ve cuándo fue el último respaldo automático mensual." },
+  { objetivo: "g-sistema_g", menu: true, titulo: "Configuración", texto: "Usuarios y permisos (qué puede ver cada persona), sucursales y secciones, y en Sistema y respaldos los módulos activos y el último respaldo automático." },
   { objetivo: "personalizar", menu: true, titulo: "Personalizar", texto: "Con el lápiz ✏️ cambia el logo, el nombre de la institución y los nombres de las pestañas. Para ocultar pestañas se pide la clave de seguridad." },
   { objetivo: "sucursal", titulo: "Sucursal", texto: "Elija aquí la sucursal con la que trabaja. Todas las pantallas muestran solo los datos de esa sucursal." },
   { objetivo: "fondo", titulo: "Fondo y modo oscuro", texto: "Elija fondo claro, oscuro o naranja suave, el que le resulte más cómodo." },
