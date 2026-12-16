@@ -121,7 +121,7 @@ html[data-fondo="oscuro"] .cf-casilla.si, html[data-fondo="oscuro"] .cf-casilla.
 .cf-nota.alerta svg { color: var(--cf-acento); }
 .cf-error { padding: 9px 12px; background: #FBEAEA; color: #8E3131; border-radius: 4px; font-size: 12.5px; }
 html[data-fondo="oscuro"] .cf-error { background: rgba(238, 154, 154, .1); color: #EE9A9A; }
-.cf-pie { display: flex; justify-content: flex-end; gap: 8px; padding-top: 14px; border-top: 1px solid var(--cf-borde); flex-wrap: wrap; }
+.cf-pie { display: flex; justify-content: flex-start; gap: 8px; padding-top: 14px; border-top: 1px solid var(--cf-borde); flex-wrap: wrap; }
 .cf-pie button:disabled { cursor: default; }
 html[data-fondo="oscuro"] .cf-secundario { background: #33363B !important; color: #E9EDEF !important; border-color: #40444A !important; }
 
@@ -174,3 +174,14 @@ html[data-fondo="oscuro"] .cf-buscar input, html[data-fondo="oscuro"] .cf-buscar
 /* Casillas: tamaño fijo aunque en el teléfono los botones crezcan a 44px */
 .cf-casilla { width: 22px !important; height: 22px !important; min-width: 22px !important; min-height: 22px !important; max-height: 22px; padding: 0 !important; }
 .cf-desp-cabeza, .cf-usuario-cabeza, .cf-mod-nombre { min-height: 44px; }
+
+/* Interruptor «Acceso completo» y lista bloqueada */
+.cf-completo { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--cf-borde); border-radius: 6px; background: var(--cf-sup-2); cursor: pointer; font-size: 13.5px; color: var(--cf-titulo); }
+.cf-completo.on { border-color: var(--cf-acento); background: var(--cf-acento-suave); }
+.cf-switch { flex-shrink: 0; width: 44px !important; height: 24px !important; min-height: 24px !important; min-width: 44px !important; border-radius: 12px; border: none; padding: 3px !important; background: #CBD5E1; cursor: pointer; display: flex; justify-content: flex-start; transition: background .2s; }
+.cf-switch span { width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.25); display: block; }
+.cf-completo.on .cf-switch { background: var(--cf-acento); justify-content: flex-end; }
+html[data-fondo="oscuro"] .cf-switch { background: #4A5059; }
+.cf-arbol.bloqueado { opacity: .55; }
+.cf-arbol.bloqueado .cf-casilla, .cf-arbol.bloqueado .cf-pant { cursor: default; }
+.cf-btn-texto:disabled { opacity: .5; cursor: default; }
