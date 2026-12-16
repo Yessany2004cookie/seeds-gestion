@@ -33,6 +33,7 @@ import { useMarca, LogoEditable, TextoEditable, guardarMarca, guardarEtiqueta, m
 import { DocenteApp, PESTANAS_DOCENTE, PantallaMensaje, AdminDocentesPage, AccesoDocente, useAccesosDocentes, AvisoActivarModulo, AlertasInactividad } from "./docentes";
 import { qrPendiente, AjustesMarcas } from "./marcasDocentes";
 import { UsuariosPermisosPage, Desplegable, CabeceraConfig, clavePermiso } from "./configuracion";
+import { paginaGuardada, usePestana } from "./recordar.js";
 import {
   LogIn, LogOut, Users, BookOpen, FileText, CreditCard, Bell,
   Plus, Trash2, Edit, Search, Calendar, X, Eye,
@@ -810,13 +811,13 @@ export default function App() {
   // Al girar el celular o cambiar el tamaño de la ventana, todo se reacomoda
   const [, setAncho] = useState(window.innerWidth);
   useEffect(() => { let t; const f = () => { clearTimeout(t); t = setTimeout(() => setAncho(window.innerWidth), 120); }; window.addEventListener("resize", f); return () => { window.removeEventListener("resize", f); clearTimeout(t); }; }, []);
-  const [page, setPageRaw] = useState("dashboard");
+  const [page, setPageRaw] = useState(() => paginaGuardada("seedsPage", "dashboard")); // al recargar sigue en la misma pantalla
   // Cada cambio de página queda en el historial: el botón "atrás" de la barra
   // (en celular) y el gesto/botón atrás del teléfono regresan a la anterior.
   const pageRef = useRef(page); pageRef.current = page;
   const setPage = useCallback((p) => { if (p === pageRef.current) return; history.pushState({ seedsPage: p }, ""); setPageRaw(p); }, []);
   useEffect(() => {
-    if (!history.state?.seedsPage) history.replaceState({ seedsPage: "dashboard" }, "");
+    if (!history.state?.seedsPage) history.replaceState({ ...history.state, seedsPage: "dashboard" }, "");
     const volver = (e) => setPageRaw(e.state?.seedsPage || "dashboard");
     window.addEventListener("popstate", volver); return () => window.removeEventListener("popstate", volver);
   }, []);
@@ -1895,7 +1896,7 @@ function AlumnosPage({data,loadData,showToast}){
 
 // ── FACTURAS ──
 function FacturasPage({data,loadData,showToast}){
-  const[tab,setTab]=useState("cobros");const[modal,setModal]=useState(null);const[viewInv,setViewInv]=useState(null);
+  const[tab,setTab]=usePestana("facturas","cobros");const[modal,setModal]=useState(null);const[viewInv,setViewInv]=useState(null);
   const[form,setForm]=useState({alumno_id:"",fecha_pago:"",mes_correspondiente:"",monto_total:"",tipo_pago:"efectivo",notas:"",cobro_id:""});
   const[bulkSec,setBulkSec]=useState("");
   const[fSec,setFSec]=useState("");   // filtro por sección
@@ -2670,7 +2671,7 @@ function RecordatoriosPage({data,showToast}){
 
 // ── FINANZAS ──
 function FinanzasPage({data,loadData,showToast,sucursalActiva}){
-  const[tab,setTab]=useState("resumen");const[modal,setModal]=useState(null);
+  const[tab,setTab]=usePestana("finanzas","resumen");const[modal,setModal]=useState(null);
   const[vista,setVista]=useVista();
   const[imgPreview,setImgPreview]=useState(null);
   const[cxpForm,setCxpForm]=useState(null); // nueva cuenta por pagar
@@ -3495,7 +3496,7 @@ function ConfiguracionPage({data,loadData,showToast,sucursalActiva}){
 
 // ── MATERIALES (cobro + comprobante, igual que mensualidades) ──
 function MaterialesPage({data,loadData,showToast,sucursalActiva}){
-  const[tab,setTab]=useState("cobros");
+  const[tab,setTab]=usePestana("materiales","cobros");
   const[modal,setModal]=useState(null);
   const[imgPreview,setImgPreview]=useState(null);
   const[form,setForm]=useState({seccion_id:"",material_id:"",alumno_id:"",cantidad:"1",tipo_pago:"efectivo",mes_correspondiente:MESES[new Date().getMonth()],dia_vencimiento:"28",notas:"",pagar_ya:false});
@@ -3765,7 +3766,7 @@ function MaterialesPage({data,loadData,showToast,sucursalActiva}){
 
 // ── GRADUACIÓN (certificados + entrega, cobro con varios conceptos juntos) ──
 function GraduacionPage({data,loadData,showToast,sucursalActiva}){
-  const[tab,setTab]=useState("cobros");
+  const[tab,setTab]=usePestana("graduacion","cobros");
   const[modal,setModal]=useState(null);
   const[imgPreview,setImgPreview]=useState(null);
   const[filtroSec,setFiltroSec]=useState("");

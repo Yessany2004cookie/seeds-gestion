@@ -22,6 +22,7 @@ import { turnos, duracion, qrPendiente, DetalleMarcas } from "./marcasDocentes";
 import { LogOut, RefreshCw, GraduationCap, Clock, ClipboardCheck, Heart, Menu as MenuIcon, ChevronLeft as AtrasIcon, Eye } from "lucide-react";
 import "./inicioSoft.css";
 import "./rrhh.css";
+import { paginaGuardada, usePestana } from "./recordar.js";
 
 const ZONA = "America/Tegucigalpa";
 const hoyHN = () => new Date().toLocaleDateString("en-CA", { timeZone: ZONA });
@@ -461,7 +462,7 @@ export const PAGINAS_RRHH = [
 // admin: datos de la escuela (solo administración); agrega el detalle de cada
 // marca debajo de Entrada y salida. La cuenta rrhh no lo pasa.
 export function RecursosHumanosPanel({ showToast, tab: tabExt, admin }) {
-  const [tabInt, setTabInt] = useState("marcas");
+  const [tabInt, setTabInt] = usePestana("rrhh", "marcas", PAGINAS_RRHH.map((p) => p.id));
   const [mes, setMes] = useState(mesHN());
   const tab = tabExt || tabInt;
   return <div className="rh">
@@ -480,12 +481,12 @@ export function RrhhApp({ session, perfil }) {
   const [vistaDocente, setVistaDocente] = useState(() => !!perfil?.maestro_id && qrPendiente());
   const [toast, setToast] = useState(null);
   const [menu, setMenu] = useState(false);
-  const [page, setPageRaw] = useState("marcas");
+  const [page, setPageRaw] = useState(() => paginaGuardada("seedsRh", "marcas")); // al recargar sigue en la misma pantalla
   const [version, setVersion] = useState(0);
   const escritorio = typeof window !== "undefined" && window.innerWidth > 768;
   const setPage = useCallback((p) => { setPageRaw((act) => { if (p !== act) history.pushState({ seedsRh: p }, ""); return p; }); }, []);
   useEffect(() => {
-    if (!history.state?.seedsRh) history.replaceState({ seedsRh: "marcas" }, "");
+    if (!history.state?.seedsRh) history.replaceState({ ...history.state, seedsRh: "marcas" }, "");
     const volver = (e) => setPageRaw(e.state?.seedsRh || "marcas");
     window.addEventListener("popstate", volver); return () => window.removeEventListener("popstate", volver);
   }, []);

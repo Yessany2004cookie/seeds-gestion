@@ -24,6 +24,7 @@ export const PESTANAS_DOCENTE = [
 ];
 import { SelectorFondo } from "./fondo";
 import { Bitacora, AdminBitacoras, PortadaCuero, useVueltaHoja, ESTILOS_LIBRO, ComboMaestros } from "./bitacora";
+import { paginaGuardada, usePestana } from "./recordar.js";
 import {
   LogOut, Users, BookOpen, Check, X, Menu, Send, Home, ClipboardList, ChevronLeft as AtrasIcon,
   MessageSquare, FileText, Phone, MapPin, Plus, Trash2, RefreshCw, Save, Inbox, KeyRound, UserCheck, ChevronLeft, ChevronRight,
@@ -115,12 +116,12 @@ function SelectorGrupo({ secciones, value, onChange }) {
 //  APLICACIÓN DEL DOCENTE
 // ════════════════════════════════════════════════════════════
 export function DocenteApp({ session, perfil, onVolver }) {
-  const [page, setPageRaw] = useState("inicio");
+  const [page, setPageRaw] = useState(() => paginaGuardada("seedsDoc", "inicio")); // al recargar sigue en la misma pantalla
   // Historial de páginas: botón "atrás" en celular y gesto atrás del teléfono
   const pageRef = useRef(page); pageRef.current = page;
   const setPage = useCallback((p) => { if (p === pageRef.current) return; history.pushState({ seedsDoc: p }, ""); setPageRaw(p); }, []);
   useEffect(() => {
-    if (!history.state?.seedsDoc) history.replaceState({ seedsDoc: "inicio" }, "");
+    if (!history.state?.seedsDoc) history.replaceState({ ...history.state, seedsDoc: "inicio" }, "");
     const volver = (e) => setPageRaw(e.state?.seedsDoc || "inicio");
     window.addEventListener("popstate", volver); return () => window.removeEventListener("popstate", volver);
   }, []);
@@ -733,7 +734,7 @@ function SolicitudesDocente({ maestroId, avisar }) {
 //  ADMINISTRACIÓN: revisar lo que hacen los docentes
 // ════════════════════════════════════════════════════════════
 export function AdminDocentesPage({ data, showToast }) {
-  const [tab, setTab] = useState("solicitudes");
+  const [tab, setTab] = usePestana("admin_docentes", "solicitudes");
   const [error, setError] = useState("");
   const tBtn = (a) => ({ padding: "10px 16px", border: "none", cursor: "pointer", fontSize: 13, fontWeight: 600, fontFamily: "inherit", borderBottom: a ? `3px solid ${NAR}` : "3px solid transparent", background: "transparent", color: a ? NAR : "#64748B" });
   const props = { data, showToast, setError };
@@ -830,7 +831,7 @@ function ParteMensualDocente({ datos, avisar, seccionInicial }) {
 
 function AdminAsistencia({ data, setError, showToast }) {
   const maestros = [...data.maestros].sort((a, b) => a.nombre.localeCompare(b.nombre));
-  const [vista, setVista] = useState("libreta");
+  const [vista, setVista] = usePestana("admin_asistencia", "libreta");
   const [mid, setMid] = useState(maestros[0]?.id || "");
   const [conteo, setConteo] = useState({});
   useEffect(() => { (async () => {

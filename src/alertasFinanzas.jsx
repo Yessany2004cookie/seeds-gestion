@@ -13,6 +13,7 @@ import { Phone, Info, FileSpreadsheet, FileText, Download, Eye, X } from "lucide
 import "./alertasFinanzas.css";
 import { alertasDelSistema } from "./resumenMes";
 import { cargarFuentesInforme } from "./tipografia";
+import { usePestana } from "./recordar.js";
 
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const L = (n) => `L ${Math.round(Number(n) || 0).toLocaleString("es-HN")}`;
@@ -89,7 +90,7 @@ export function AlertasFinanzasPage({ data, showToast, sucursalActiva }) {
   const marca = useMarca();
   const nombreInst = marca.nombreO("Seeds English School");
   const sede = (data.sucursales || []).find((s) => s.id === sucursalActiva)?.nombre || "";
-  const [tab, setTab] = useState("deudores");
+  const [tab, setTab] = usePestana("alertas", "deudores");
   const [filtro, setFiltro] = useState("todos"); // todos | rojo | retirados
   const sugeridoFijos = useMemo(() => gastosFijosSugeridos(data), [data]);
   // Guardados en la base de datos (tabla ajustes_sistema), no solo en este navegador
