@@ -10,6 +10,7 @@ import { FinResumenExcel, FinMaestrosExcel, FinGastosExcel, IngresosExcel, Desca
 import { useVista, SelectorVista, EstilosVistas } from "./vistas";
 import { ContabilidadPage } from "./contabilidad";
 import { ResumenMesInicio } from "./resumenMesInicio";
+import { BotonEditarMaestro, VentanaMaestro } from "./maestroEditar";
 import { detalleSecciones, useAbiertas, FlechaDetalle, DetalleSeccion } from "./seccionDetalle";
 import { GrupoPage } from "./navegacion";
 import { InicioSoft } from "./inicioSoft";
@@ -1729,24 +1730,21 @@ function SeccionesPage({data,loadData,showToast,sucursalActiva}){
 function MaestrosPage({data,loadData,showToast}){
   const {perfiles,recargar}=useAccesosDocentes();
   const portal=useModulos(true).activo("docentes");
-  const[modal,setModal]=useState(null);const[form,setForm]=useState({nombre:"",telefono:"",email:"",secciones_ids:[],salario:""});
-  const open=(m=null)=>{setForm(m?{nombre:m.nombre,telefono:m.telefono||"",email:m.email||"",secciones_ids:m.secciones_ids||[],salario:m.salario||""}:{nombre:"",telefono:"",email:"",secciones_ids:[],salario:""});setModal(m?.id||"new");};
-  const sv=async()=>{
-    if(!form.nombre)return;
+  // null = cerrada · "new" = nuevo maestro · objeto = maestro que se edita
+  const[modal,setModal]=useState(null);
+  const sv=async(row)=>{
     try{
-      const row={nombre:form.nombre,telefono:form.telefono,email:form.email,secciones_ids:form.secciones_ids,salario:parseFloat(form.salario)||0};
-      if(modal==="new"){await db.insert("maestros",{id:uid(),...row});showToast("Registrado");}
-      else{await db.update("maestros",modal,row);showToast("Actualizado");}
+      if(modal==="new"){await db.insert("maestros",{id:uid(),...row});showToast("Maestro registrado");}
+      else{await db.update("maestros",modal.id,row);showToast("Cambios guardados");}
       await loadData();setModal(null);
     }catch(e){showToast("Error: "+e.message,"error");}
   };
-  const del=async(id)=>{if(!confirm("¿Eliminar maestro?"))return;try{await db.remove("maestros",id);await loadData();showToast("Eliminado","error");}catch(e){showToast("Error: "+e.message,"error");}};
-  const tog=(sid)=>{const ids=form.secciones_ids.includes(sid)?form.secciones_ids.filter(id=>id!==sid):[...form.secciones_ids,sid];setForm({...form,secciones_ids:ids});};
+  const del=async(m)=>{if(!confirm(`¿Eliminar a ${m.nombre}?\n\nSe quita de la lista de maestros y de la planilla.`))return;try{await db.remove("maestros",m.id);await loadData();setModal(null);showToast("Eliminado","error");}catch(e){showToast("Error: "+e.message,"error");}};
   return(<div>
-    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}><p style={{fontSize:13,color:"#64748B",margin:0}}>{data.maestros.length} maestros</p><button onClick={()=>open()} style={btn("#2563EB")}><Plus size={15}/>Nuevo maestro</button></div>
+    <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}><p style={{fontSize:13,color:"#64748B",margin:0}}>{data.maestros.length} maestros</p><button onClick={()=>setModal("new")} style={btn("#2563EB")}><Plus size={15}/>Nuevo maestro</button></div>
     {perfiles===null&&<AvisoActivarModulo showToast={showToast}/>}
-    <div style={card}>{data.maestros.length===0?<p style={{fontSize:13,color:"#94A3B8",textAlign:"center",padding:20}}>No hay maestros</p>:(<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr style={{borderBottom:"2px solid #E2E8F0"}}>{["Nombre","Teléfono","Email","Salario","Secciones",...(portal?["Portal docente"]:[]),""].map(h=><th key={h} style={{textAlign:"left",padding:"8px 10px",color:"#64748B",fontWeight:600}}>{h}</th>)}</tr></thead><tbody>{data.maestros.map(m=>(<tr key={m.id} style={{borderBottom:"1px solid #F1F5F9"}}><td style={{padding:"8px 10px",fontWeight:600}}>{m.nombre}</td><td style={{padding:"8px 10px"}}>{m.telefono||"—"}</td><td style={{padding:"8px 10px"}}>{m.email||"—"}</td><td style={{padding:"8px 10px",fontWeight:600,color:"#059669"}}>{m.salario?`L ${Number(m.salario).toLocaleString()}`:"—"}</td><td style={{padding:"8px 10px"}}>{(m.secciones_ids||[]).map(sid=>{const sec=data.secciones.find(s=>s.id===sid);return sec?<span key={sid} style={{...badge("#F97316"),marginRight:4}}>{sec.nombre}</span>:null;})}{(!m.secciones_ids||m.secciones_ids.length===0)&&"—"}</td>{portal&&<td style={{padding:"8px 10px"}}><AccesoDocente maestro={m} perfiles={perfiles} recargar={recargar} showToast={showToast}/></td>}<td style={{padding:"8px 10px",whiteSpace:"nowrap"}}><button onClick={()=>open(m)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Edit size={15} color="#64748B"/></button><button onClick={()=>del(m.id)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Trash2 size={15} color="#EF4444"/></button></td></tr>))}</tbody></table></div>)}</div>
-    {modal&&<Modal title={modal==="new"?"Nuevo maestro":"Editar maestro"} onClose={()=>setModal(null)} onSave={sv}><Field label="Nombre" value={form.nombre} onChange={v=>setForm({...form,nombre:v})}/><Field label="Teléfono" value={form.telefono} onChange={v=>setForm({...form,telefono:v})}/><Field label="Email" value={form.email} onChange={v=>setForm({...form,email:v})} type="email"/><Field label="Salario mensual (L)" value={form.salario} onChange={v=>setForm({...form,salario:v})} type="number" placeholder="Ej: 5000"/><div><label style={label}>Secciones</label><div style={{display:"flex",flexWrap:"wrap",gap:6}}>{data.secciones.map(s=>(<button key={s.id} onClick={()=>tog(s.id)} style={{padding:"6px 12px",borderRadius:6,fontSize:12,cursor:"pointer",fontFamily:"inherit",border:form.secciones_ids.includes(s.id)?"2px solid #F97316":"1px solid #D1D5DB",background:form.secciones_ids.includes(s.id)?"#FFF7ED":"#fff",color:form.secciones_ids.includes(s.id)?"#F97316":"#64748B",fontWeight:form.secciones_ids.includes(s.id)?600:400}}>{form.secciones_ids.includes(s.id)&&<Check size={12} style={{marginRight:4}}/>}{s.nombre}</button>))}{data.secciones.length===0&&<p style={{fontSize:12,color:"#94A3B8"}}>Crea secciones primero</p>}</div></div></Modal>}
+    <div style={card}>{data.maestros.length===0?<p style={{fontSize:13,color:"#94A3B8",textAlign:"center",padding:20}}>No hay maestros</p>:(<div style={{overflowX:"auto"}}><table style={{width:"100%",borderCollapse:"collapse",fontSize:13}}><thead><tr style={{borderBottom:"2px solid #E2E8F0"}}>{["Nombre","Teléfono","Email","Salario","Secciones",...(portal?["Portal docente"]:[])].map(h=><th key={h} style={{textAlign:"left",padding:"8px 10px",color:"#64748B",fontWeight:600}}>{h}</th>)}</tr></thead><tbody>{data.maestros.map(m=>(<tr key={m.id} style={{borderBottom:"1px solid #F1F5F9"}}><td style={{padding:"8px 10px",fontWeight:600}}><div>{m.nombre}</div><BotonEditarMaestro onClick={()=>setModal(m)}/></td><td style={{padding:"8px 10px"}}>{m.telefono||"—"}</td><td style={{padding:"8px 10px"}}>{m.email||"—"}</td><td style={{padding:"8px 10px",fontWeight:600,color:"#059669"}}>{m.salario?`L ${Number(m.salario).toLocaleString()}`:"—"}</td><td style={{padding:"8px 10px"}}>{(m.secciones_ids||[]).map(sid=>{const sec=data.secciones.find(s=>s.id===sid);return sec?<span key={sid} style={{...badge("#F97316"),marginRight:4}}>{sec.nombre}</span>:null;})}{(!m.secciones_ids||m.secciones_ids.length===0)&&"—"}</td>{portal&&<td style={{padding:"8px 10px"}}><AccesoDocente maestro={m} perfiles={perfiles} recargar={recargar} showToast={showToast}/></td>}</tr>))}</tbody></table></div>)}</div>
+    {modal&&<VentanaMaestro maestro={modal==="new"?null:modal} secciones={data.secciones} maestros={data.maestros} onGuardar={sv} onEliminar={modal!=="new"?()=>del(modal):null} onCerrar={()=>setModal(null)}/>}
   </div>);
 }
 
