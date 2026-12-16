@@ -619,7 +619,7 @@ const mensajeEstadoCuenta = (al, padre, totales) => {
   if (al?.beca === true)
     return { titulo, parrafo: `Le compartimos el estado de cuenta de ${hijo}. Gracias por confiar en Seeds English School; es un gusto acompañar a su familia en este camino.` };
   if ((Number(totales?.deuda)||0) > 0)
-    return { titulo, parrafo: `Gracias por confiar en Seeds English School para la formación de ${hijo}. A la fecha queda un saldo pendiente de ${L(totales.deuda)}. Le invitamos con todo respeto a ponerse al día; si necesita un arreglo de pago, con gusto le atendemos. ¡Es un gusto acompañar a su familia!` };
+    return { titulo, parrafo: `Gracias por confiar en Seeds English School para la formación de ${hijo}. A la fecha queda un saldo pendiente de ${L(totales.deuda)}. Si necesita un arreglo de pago, con gusto le atendemos. ¡Es un gusto acompañar a su familia!` };
   return { titulo, parrafo: `¡Muchas gracias por mantener al día las mensualidades de ${hijo}! Su puntualidad nos ayuda a seguir ofreciendo una educación de calidad. Es un gusto acompañar a su familia en este camino.` };
 };
 // Texto que acompaña la imagen en WhatsApp
@@ -630,7 +630,7 @@ const mensajeEstadoCuentaWA = (al, padre, totales, rangoTxt) => {
   const deuda = Number(totales?.deuda)||0, mora = Number(totales?.mora)||0;
   let medio;
   if (al?.beca === true) medio = `Le compartimos con gusto el estado de cuenta${de} (${rangoTxt}). ¡Gracias por confiar en nosotros!`;
-  else if (deuda > 0) medio = `Le compartimos con gusto el estado de cuenta${de} (${rangoTxt}). A la fecha queda un saldo pendiente de ${lempiras(deuda)}${mora>0?`, que incluye ${lempiras(mora)} de mora`:""}. Le invitamos con todo respeto a ponerse al día; si necesita un arreglo de pago, con gusto le atendemos por este medio. ¡Gracias por su confianza!`;
+  else if (deuda > 0) medio = `Le compartimos con gusto el estado de cuenta${de} (${rangoTxt}). A la fecha queda un saldo pendiente de ${lempiras(deuda)}${mora>0?`, que incluye ${lempiras(mora)} de mora`:""}. Si necesita un arreglo de pago, con gusto le atendemos por este medio. ¡Gracias por su confianza!`;
   else medio = `Le compartimos con gusto el estado de cuenta${de} (${rangoTxt}). ¡Está al día con sus mensualidades! Muchas gracias por su puntualidad y por confiar en nosotros.`;
   return `${saludoHora()}, ${quien}. ${medio} ${despedidaHora()}.\n\n${FIRMA_MENSAJE}`;
 };
