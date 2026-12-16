@@ -142,7 +142,8 @@ export function AlertasFinanzasPage({ data, showToast, sucursalActiva }) {
 
   // ── 2) Sostenibilidad por grupo ──
   const grupos = useMemo(() => {
-    const secs = (data.secciones || []).filter((s) => s.activa !== false);
+    // Secciones en pausa no entran (no cobran ni gastan, y no se les reparten gastos fijos)
+    const secs = (data.secciones || []).filter((s) => s.activa !== false && s.pausada !== true);
     const activosDe = (sid) => (data.alumnos || []).filter((a) => a.seccion_id === sid && esActivo(a));
     const totalAlumnos = secs.reduce((s, x) => s + activosDe(x.id).length, 0);
     const fijoPorAlumno = totalAlumnos > 0 ? fijosMes / totalAlumnos : 0;

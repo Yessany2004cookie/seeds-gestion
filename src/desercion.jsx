@@ -127,7 +127,7 @@ export function ResumenMatricula({ data, filterSec, encuestas, showToast, movido
               <thead><tr><th>Sección</th><th className="n">Matriculados</th><th className="n">Se sumaron</th><th className="n">Deserción</th><th className="n">%</th></tr></thead>
               <tbody>
                 {porSeccion.map(({ s, activos, sumados, bajas, pct: p }) => (
-                  <tr key={s.id}><td>{s.nombre.trim()}</td><td className="n">{activos}</td><td className="n verde">{sumados ? "+" + sumados : "—"}</td><td className={"n" + (bajas ? " rojo" : "")}>{bajas || "—"}</td><td className={"n" + (p >= 20 ? " rojo" : "")}>{bajas ? p + "%" : "—"}</td></tr>
+                  <tr key={s.id}><td>{s.nombre.trim()}{s.pausada === true && <span className="sp-mini" title={s.pausa_motivo ? "Motivo: " + s.pausa_motivo : ""}>⏸ en pausa</span>}</td><td className="n">{activos}</td><td className="n verde">{sumados ? "+" + sumados : "—"}</td><td className={"n" + (bajas ? " rojo" : "")}>{bajas || "—"}</td><td className={"n" + (p >= 20 ? " rojo" : "")}>{bajas ? p + "%" : "—"}</td></tr>
                 ))}
               </tbody>
             </table>

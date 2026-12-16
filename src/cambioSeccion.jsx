@@ -168,7 +168,7 @@ export function VentanaCambioSeccion({ data, alumno, seccion, onCerrar, onHecho,
                 const m = maestrosDe(data, s.id);
                 return (
                   <button key={s.id} type="button" className={`cs-destino${hacia === s.id ? " si" : ""}`} onClick={() => setHacia(s.id)} aria-pressed={hacia === s.id}>
-                    <span className="cs-d-nom">{hacia === s.id && <Check size={13} />}{s.nombre.trim()}</span>
+                    <span className="cs-d-nom">{hacia === s.id && <Check size={13} />}{s.nombre.trim()}{s.pausada === true && <span className="sp-mini">⏸ en pausa</span>}</span>
                     <span className="cs-d-det">{[s.horario, m.length ? m.join(", ") : null, `${n} alumnos`].filter(Boolean).join(" · ")}</span>
                     <span className="cs-d-precio me-cifra">{lps(s.mensualidad)}</span>
                   </button>
