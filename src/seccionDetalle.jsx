@@ -6,15 +6,16 @@
 //  · Gastos del grupo y su porcentaje del ingreso:
 //      Maestro  → salario de cada maestro del grupo, dividido entre sus grupos.
 //      Disney   → último pago de Disney registrado, en partes iguales entre los grupos.
-//      Servicios (renta, luz, internet, agua) → los mismos gastos fijos de
-//                 Finanzas → Alertas, en partes iguales entre los grupos.
+//      Mantenimiento de la escuela → renta, luz, internet, agua, aseo y conserje,
+//                 en partes iguales entre los grupos, con el desglose de cada cosa.
+//                 Renta, luz e internet: el último pago registrado.
+//                 Agua, aseo y conserje: lo registrado en el último mes que tuvo ese gasto
+//                 (a veces se compra en varias partes en el mismo mes).
 //  «Grupos existentes» = secciones activas con al menos un alumno activo.
 //  Solo lectura: no escribe nada en la base de datos.
 // ════════════════════════════════════════════════════════════
 import { useState } from "react";
 import { ChevronDown } from "lucide-react";
-import { gastosFijosSugeridos } from "./alertasFinanzas";
-import { useAjuste } from "./ajustes";
 import "./seccionDetalle.css";
 
 const num = (v) => Number(v) || 0;
@@ -32,13 +33,41 @@ export function disneyMensual(data) {
   return regs[0]?.m || 0;
 }
 
+// Mantenimiento de la escuela: qué cuesta cada cosa al mes
+const MANT = [
+  { k: "renta", t: "Renta", es: (r) => r.tipo === "renta" || /renta|alquiler/i.test(r.d), modo: "ultimo" },
+  { k: "luz", t: "Luz", es: (r) => /\bluz\b|energ/i.test(r.d), modo: "ultimo" },
+  { k: "internet", t: "Internet", es: (r) => /internet|wifi/i.test(r.d), modo: "ultimo" },
+  { k: "aseo", t: "Aseo y limpieza", es: (r) => /aseo|limpi/i.test(r.d), modo: "mes" },
+  { k: "agua", t: "Agua", es: (r) => /\bagua\b/i.test(r.d), modo: "mes" },
+  { k: "conserje", t: "Conserje", es: (r) => /conser|\bdario/i.test(r.d), modo: "mes" },
+];
+export function mantenimientoMensual(data) {
+  const regs = [
+    ...(data.gastos || []).map((g) => ({ tipo: g.tipo, d: g.descripcion || "", m: num(g.monto), f: String(g.fecha || g.created_at || "") })),
+    ...(data.cuentas_por_pagar || []).map((c) => ({ tipo: c.tipo, d: c.descripcion || "", m: num(c.monto), f: String(c.created_at || "") })),
+  ].filter((r) => r.tipo !== "salario" && r.tipo !== "comision" && r.tipo !== "deuda" && r.m > 0)
+    .sort((a, b) => b.f.localeCompare(a.f));
+  const usados = new Set();
+  return MANT.map((c) => {
+    // Cada registro cuenta en una sola cosa (ej. «Agua y materiales de aseo» va a aseo)
+    const suyos = regs.filter((r) => !usados.has(r) && c.es(r));
+    suyos.forEach((r) => usados.add(r));
+    if (!suyos.length) return { ...c, monto: 0 };
+    if (c.modo === "ultimo") return { ...c, monto: suyos[0].m };
+    const mes = suyos[0].f.slice(0, 7);
+    return { ...c, monto: suyos.filter((r) => r.f.slice(0, 7) === mes).reduce((t, r) => t + r.m, 0) };
+  });
+}
+
 // Cálculo para todas las secciones a la vez (los gastos compartidos dependen de cuántos grupos hay)
-export function detalleSecciones(data, fijos) {
+export function detalleSecciones(data) {
   const secs = (data.secciones || []).filter((s) => s.activa !== false);
   const activosDe = (sid) => (data.alumnos || []).filter((a) => a.seccion_id === sid && esActivo(a));
   const conAlumnos = secs.filter((s) => activosDe(s.id).length > 0);
   const nGrupos = conAlumnos.length;
-  const servicios = num(fijos) > 0 ? num(fijos) : gastosFijosSugeridos(data);
+  const mant = mantenimientoMensual(data).filter((x) => x.monto > 0);
+  const servicios = mant.reduce((t, x) => t + x.monto, 0);
   const disney = disneyMensual(data);
   const out = {};
   secs.forEach((s) => {
@@ -64,15 +93,10 @@ export function detalleSecciones(data, fijos) {
       rebajaBecas: becas.length * precio, rebajaDesc: conDesc.reduce((t, a) => t + (precio - num(a.monto_personalizado)), 0),
       ingreso, sinRebaja, maestros, gMaestro, gDisney, gServicios, gasto, queda: ingreso - gasto,
       nGrupos, disney, servicios, cuenta,
+      mant: mant.map((x) => ({ ...x, grupo: cuenta ? x.monto / nGrupos : 0 })),
     };
   });
   return out;
-}
-
-// Lee los gastos fijos guardados (mismo valor que Finanzas → Alertas)
-export function useFijos() {
-  const [fijos] = useAjuste("gastos_fijos", 0);
-  return fijos;
 }
 
 export function FlechaDetalle({ abierto, onClick }) {
@@ -93,7 +117,7 @@ export function DetalleSeccion({ d, precio }) {
   const lineas = [
     { t: "Maestro", v: d.gMaestro, c: "#D9641E", s: d.maestros.length ? d.maestros.map((m) => `${m.nombre}${m.grupos > 1 ? ` (salario ÷ ${m.grupos} grupos)` : ""}`).join(" · ") : "Sin maestro asignado en Maestros" },
     { t: "Disney", v: d.gDisney, c: "#5B6CC2", s: d.cuenta ? `${L(d.disney)} al mes ÷ ${d.nGrupos} grupos` : "No se le carga: grupo sin alumnos" },
-    { t: "Servicios", v: d.gServicios, c: "#2F8A8A", s: d.cuenta ? `Renta, luz, internet y agua: ${L(d.servicios)} al mes ÷ ${d.nGrupos} grupos` : "No se le carga: grupo sin alumnos" },
+    { t: "Mantenimiento de la escuela", v: d.gServicios, c: "#2F8A8A", s: d.cuenta ? `Toda la escuela: ${L(d.servicios)} al mes ÷ ${d.nGrupos} grupos` : "No se le carga: grupo sin alumnos", desglose: d.cuenta ? d.mant : null },
   ];
   const pierde = d.queda < 0;
   return (
@@ -143,6 +167,16 @@ export function DetalleSeccion({ d, precio }) {
             </div>
             <Barra v={l.v} total={d.ingreso} c={l.c} />
             <div className="sd-g-s">{l.s}</div>
+            {l.desglose && (
+              <div className="sd-mant">
+                {l.desglose.map((x) => (
+                  <div key={x.k} className="sd-mant-f">
+                    <span>{x.t}</span>
+                    <span className="sd-cifra">{L(x.grupo)} <span className="sd-pct">{pct(x.grupo, d.ingreso)}</span></span>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
         ))}
         <div className="sd-g-f sd-g-tot">
@@ -153,7 +187,7 @@ export function DetalleSeccion({ d, precio }) {
           <span className="sd-cifra"><b>{L(Math.abs(d.queda))}</b> {d.ingreso > 0 && <span className="sd-pct">{pct(Math.abs(d.queda), d.ingreso)}</span>}</span>
         </div>
       </div>
-      <div className="sd-nota">Cuenta lo que pagan los alumnos activos hoy. Disney y servicios se reparten igual entre los {d.nGrupos} grupos que tienen alumnos.</div>
+      <div className="sd-nota">Cuenta lo que pagan los alumnos activos hoy. Disney y el mantenimiento se reparten igual entre los {d.nGrupos} grupos que tienen alumnos.</div>
     </div>
   );
 }

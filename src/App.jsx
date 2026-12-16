@@ -10,7 +10,7 @@ import { FinResumenExcel, FinMaestrosExcel, FinGastosExcel, IngresosExcel, Desca
 import { useVista, SelectorVista, EstilosVistas } from "./vistas";
 import { ContabilidadPage } from "./contabilidad";
 import { ResumenMesInicio } from "./resumenMesInicio";
-import { detalleSecciones, useFijos, useAbiertas, FlechaDetalle, DetalleSeccion } from "./seccionDetalle";
+import { detalleSecciones, useAbiertas, FlechaDetalle, DetalleSeccion } from "./seccionDetalle";
 import { GrupoPage } from "./navegacion";
 import { InicioSoft } from "./inicioSoft";
 import { LINK_FUENTES, CSS_CIFRAS, fuentesExcel, EXCEL_TEXTO, cargarFuentesInforme } from "./tipografia";
@@ -1659,8 +1659,7 @@ function SeccionesPage({data,loadData,showToast,sucursalActiva}){
   const[destino,setDestino]=useState("");
   const seccionesSuc=data.secciones.filter(s=>s.sucursal_id===sucursalActiva);
   const nombreSuc=data.sucursales.find(s=>s.id===sucursalActiva)?.nombre||"";
-  const fijosSec=useFijos();
-  const detalleSec=useMemo(()=>detalleSecciones(data,fijosSec),[data,fijosSec]);
+  const detalleSec=useMemo(()=>detalleSecciones(data),[data]);
   const[abiertas,alternar]=useAbiertas();
   const open=(s=null)=>{setForm(s?{nombre:s.nombre,horario:s.horario||"",descripcion:s.descripcion||"",mensualidad:s.mensualidad||""}:{nombre:"",horario:"",descripcion:"",mensualidad:""});setModal(s?.id||"new");};
 

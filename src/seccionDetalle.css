@@ -59,7 +59,8 @@ html[data-fondo="oscuro"] .sd-flecha { color: #F2A56B; }
 .sd-g-cab { display: flex; justify-content: space-between; font-family: Manrope, Inter, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--sd-suave); margin-bottom: 4px; }
 .sd-g-f { padding: 6px 0; border-bottom: 1px solid var(--sd-borde); }
 .sd-g-top { display: flex; white-space: nowrap; justify-content: space-between; align-items: baseline; gap: 8px; }
-.sd-g-t { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+.sd-g-t { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; white-space: normal; min-width: 0; }
+.sd-g-top > .sd-cifra { flex-shrink: 0; }
 .sd-g-t i { width: 8px; height: 8px; border-radius: 2px; display: inline-block; }
 .sd-g-top b { font-weight: 600; }
 .sd-pct { display: inline-block; min-width: 38px; text-align: right; color: var(--sd-suave); font-size: 11.5px; }
@@ -72,3 +73,5 @@ html[data-fondo="oscuro"] .sd-flecha { color: #F2A56B; }
 .sd-queda.rojo { background: var(--sd-rojo-f); color: var(--sd-rojo); }
 .sd-queda .sd-pct { color: inherit; opacity: .8; }
 .sd-nota { margin-top: 8px; font-size: 11px; color: var(--sd-suave); line-height: 1.4; }
+.sd-mant { margin: 6px 0 2px 14px; padding-left: 10px; border-left: 2px solid #2F8A8A55; }
+.sd-mant-f { display: flex; justify-content: space-between; gap: 8px; white-space: nowrap; font-size: 12px; padding: 2px 0; }
