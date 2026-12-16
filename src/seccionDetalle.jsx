@@ -128,9 +128,9 @@ export function detalleSecciones(data, oficina = OFICINA_INICIAL) {
 
 export function FlechaDetalle({ abierto, onClick }) {
   return (
-    <button type="button" className={`sd-flecha${abierto ? " abierto" : ""}`} onClick={onClick} aria-expanded={abierto} title={abierto ? "Ocultar detalle" : "Ver detalle del grupo"}>
-      <span>{abierto ? "Ocultar detalle" : "Ver detalle"}</span>
-      <span className="sd-flecha-ic"><ChevronDown size={16} strokeWidth={2.6} /></span>
+    <button type="button" className={`sd-flecha${abierto ? " abierto" : ""}`} onClick={onClick} aria-expanded={abierto} title={abierto ? "Ocultar rentabilidad del grupo" : "Ver rentabilidad del grupo"}>
+      <span>Rentabilidad del grupo</span>
+      <span className="sd-flecha-ic"><ChevronDown size={14} strokeWidth={2.4} /></span>
     </button>
   );
 }
@@ -258,5 +258,17 @@ export function SueldosOficina({ lista, guardar }) {
         <button type="button" className="sd-ofi-btn" onClick={() => { guardar(editando.map((x) => ({ t: String(x.t || "").trim(), m: num(x.m) })).filter((x) => x.t || x.m)); setEditando(null); }}>Guardar</button>
       </div>
     </div>
+  );
+}
+
+// Nombres de los maestros de una sección (para la parte de arriba de la tarjeta)
+export function maestrosDe(data, sid) {
+  return (data.maestros || []).filter((m) => Array.isArray(m.secciones_ids) && m.secciones_ids.includes(sid)).map((m) => String(m.nombre || "").trim()).filter(Boolean);
+}
+export function MaestrosTarjeta({ nombres }) {
+  return (
+    <p className="sd-maestros">
+      <span>{nombres.length > 1 ? "Maestros:" : "Maestro:"}</span> {nombres.length ? nombres.join(", ") : <i>Sin maestro asignado</i>}
+    </p>
   );
 }

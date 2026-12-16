@@ -3,27 +3,29 @@
    Usa las variables del tema: el modo oscuro gris se aplica solo.
    ════════════════════════════════════════════════════════════ */
 .sd-flecha {
-  margin-top: 14px; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 8px 10px 8px 12px; border-radius: 10px; cursor: pointer;
-  border: 1px solid rgba(217, 100, 30, .35); background: rgba(217, 100, 30, .07);
-  color: #C2541A; font-family: Inter, system-ui, sans-serif; font-size: 12.5px; font-weight: 600;
+  margin-top: 12px; width: 100%; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 6px 8px 6px 12px; border-radius: 8px; cursor: pointer;
+  border: 1px solid rgba(217, 100, 30, .22); background: transparent;
+  color: #C2541A; font-family: Inter, system-ui, sans-serif; font-size: 12px; font-weight: 600; letter-spacing: .1px;
   transition: background .2s, border-color .2s;
 }
-.sd-flecha:hover { background: rgba(217, 100, 30, .14); border-color: rgba(217, 100, 30, .6); }
+.sd-flecha:hover { background: rgba(217, 100, 30, .06); border-color: rgba(217, 100, 30, .45); }
 .sd-flecha:focus-visible { outline: 2px solid #D9641E; outline-offset: 2px; }
 .sd-flecha-ic {
-  width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
-  background: #D9641E; color: #fff; flex-shrink: 0;
-  animation: sd-brillo 1.8s ease-in-out infinite, sd-salto 1.8s ease-in-out infinite;
+  width: 22px; height: 22px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  border: 1px solid rgba(217, 100, 30, .5); color: #D9641E; flex-shrink: 0;
+  animation: sd-brillo 2.6s ease-in-out infinite;
   transition: transform .25s;
 }
-.sd-flecha.abierto .sd-flecha-ic { animation: none; transform: rotate(180deg); box-shadow: 0 0 0 3px rgba(217, 100, 30, .18); }
+.sd-flecha.abierto .sd-flecha-ic { animation: none; transform: rotate(180deg); }
 @keyframes sd-brillo {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, .55), 0 0 6px 1px rgba(249, 115, 22, .45); }
-  50% { box-shadow: 0 0 0 6px rgba(249, 115, 22, 0), 0 0 14px 4px rgba(249, 115, 22, .75); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(249, 115, 22, 0); }
+  50% { box-shadow: 0 0 6px 1px rgba(249, 115, 22, .35); }
 }
-@keyframes sd-salto { 0%, 100% { translate: 0 0; } 50% { translate: 0 2px; } }
-@media (prefers-reduced-motion: reduce) { .sd-flecha-ic { animation: none; box-shadow: 0 0 8px 2px rgba(249, 115, 22, .6); } }
+@media (prefers-reduced-motion: reduce) { .sd-flecha-ic { animation: none; } }
+.sd-maestros { font-family: Inter, system-ui, sans-serif; font-size: 12px; color: var(--texto, #334155); margin: 8px 0 0; line-height: 1.4; }
+.sd-maestros span { color: var(--suave, #64748B); font-weight: 600; }
+.sd-maestros i { color: #A33A3A; font-style: normal; }
 
 .sd-panel {
   --sd-sup: var(--sup, #FFFFFF); --sd-sup-2: var(--sup-2, #F6F7F9); --sd-borde: var(--borde, #E2E8F0);
