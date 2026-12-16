@@ -152,7 +152,8 @@ export function documentoFormal(reporte, marca) {
 
 // ── Barra con los dos botones y la vista previa del PDF ──
 // `reporte` puede ser el objeto o una función que lo devuelve (se arma al tocar el botón).
-export function BarraDescargas({ reporte, showToast, sede, compacto }) {
+// soloPdf = solo el botón PDF (p. ej. Rentabilidad de secciones).
+export function BarraDescargas({ reporte, showToast, sede, compacto, soloPdf }) {
   const m = useMarca();
   const [generando, setGenerando] = useState("");
   const [archivo, setArchivo] = useState(null);
@@ -196,7 +197,7 @@ export function BarraDescargas({ reporte, showToast, sede, compacto }) {
   const chico = compacto ? { fontSize: 12, padding: "6px 10px" } : {};
   return (<>
     <div style={{ display: "inline-flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-      <button type="button" onClick={excel} disabled={!!generando} style={{ ...btnO, ...chico, opacity: generando === "excel" ? 0.6 : 1 }}><FileSpreadsheet size={14} />{generando === "excel" ? "Creando Excel…" : "Excel"}</button>
+      {!soloPdf && <button type="button" onClick={excel} disabled={!!generando} style={{ ...btnO, ...chico, opacity: generando === "excel" ? 0.6 : 1 }}><FileSpreadsheet size={14} />{generando === "excel" ? "Creando Excel…" : "Excel"}</button>}
       <button type="button" onClick={pdf} disabled={!!generando} style={{ ...btnO, ...chico, opacity: generando === "pdf" ? 0.6 : 1 }}><FileText size={14} />{generando === "pdf" ? "Creando PDF…" : "PDF"}</button>
       {archivo?.tipo === "Excel" && <a href={archivo.url} download={archivo.nombre} onClick={() => { const u = archivo.url; setTimeout(() => setArchivo((x) => (x && x.url === u ? null : x)), 500); }} style={{ ...btn("#15803D"), ...chico, textDecoration: "none" }}><Download size={14} />Guardar Excel</a>}
       {archivo?.tipo === "PDF" && !verPdf && <button type="button" onClick={() => setVerPdf(true)} style={{ ...btn("#15803D"), ...chico }}><FileText size={14} />Ver PDF</button>}
