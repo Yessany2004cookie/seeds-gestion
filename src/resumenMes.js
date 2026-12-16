@@ -9,6 +9,7 @@
 // ════════════════════════════════════════════════════════════
 import { cobranzaDelMes } from "./contabilidad";
 import { gastosFijosSugeridos } from "./alertasFinanzas";
+import { pausadaEnMes } from "./pausaReglas";
 
 export const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
 const num = (v) => Number(v) || 0;
@@ -53,7 +54,16 @@ export function resumenDelMes(data, anio, mesIdx, fijos) {
   const cxp = (data.cuentas_por_pagar || []).filter((c) => cxpDe(c, mes, anio));
 
   // ── Planilla ──
-  const maestros = (data.maestros || []).filter((m) => num(m.salario) > 0);
+  // Sección en pausa ese mes: no se cuenta la parte del salario del maestro
+  // por ese grupo (salario ÷ sus grupos × grupos en pausa).
+  const secPorIdP = Object.fromEntries((data.secciones || []).map((s) => [s.id, s]));
+  const pausadas = new Set((data.secciones || []).filter((s) => pausadaEnMes(s, data.secciones_pausas, anio, mesIdx)).map((s) => s.id));
+  const salarioMes = (m) => {
+    const ids = (Array.isArray(m.secciones_ids) ? m.secciones_ids : []).filter((id) => secPorIdP[id]);
+    if (!ids.length || !pausadas.size) return num(m.salario);
+    return num(m.salario) * (ids.filter((id) => !pausadas.has(id)).length / ids.length);
+  };
+  const maestros = (data.maestros || []).filter((m) => num(m.salario) > 0 && salarioMes(m) > 0).map((m) => ({ ...m, salario: salarioMes(m) }));
   const planillaMes = suma(maestros, (m) => m.salario);
   const salPagado = gastos.filter((g) => g.tipo === "salario");
   const salDebe = cxp.filter((c) => c.tipo === "salario");
@@ -125,7 +135,8 @@ export function alertasDelSistema(data, hoy = new Date(), fijos) {
   const conCobro = new Set(facturas.filter((f) => (f.tipo_factura || "cobro") === "cobro" && f.mes_correspondiente === r.mes && anioF(f) === anio).map((f) => f.alumno_id));
   if (conCobro.size > 0) {
     const cuota = (a) => (num(a.monto_personalizado) > 0 ? num(a.monto_personalizado) : num(secPorId[a.seccion_id]?.mensualidad));
-    const sinCobro = activos.filter((a) => a.beca !== true && secPorId[a.seccion_id] && cuota(a) > 0 && !conCobro.has(a.id));
+    // Los de una sección en pausa este mes no necesitan cobro
+    const sinCobro = activos.filter((a) => a.beca !== true && secPorId[a.seccion_id] && !pausadaEnMes(secPorId[a.seccion_id], data.secciones_pausas, anio, mi) && cuota(a) > 0 && !conCobro.has(a.id));
     if (sinCobro.length) add({ tipo: "Alumnos activos sin cobro del mes", quien: `${sinCobro.length} alumno${sinCobro.length > 1 ? "s" : ""}: ${sinCobro.slice(0, 6).map((a) => a.nombre).join(", ")}${sinCobro.length > 6 ? "…" : ""}`, mes: etq(r), monto: suma(sinCobro, cuota), accion: "Enviarles el cobro, o marcarlos como becados o retirados si ya no pagan." });
   }
   // 7) Alumnos activos sin grupo

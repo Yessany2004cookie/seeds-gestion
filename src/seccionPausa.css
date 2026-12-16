@@ -1,0 +1,56 @@
+/* ════════════════════════════════════════════════════════════
+   SECCIONES EN PAUSA (botón, franja en la tarjeta y ventana)
+   Soft UI, naranja escuela; el modo oscuro gris sale de las variables.
+   ════════════════════════════════════════════════════════════ */
+.sp-boton {
+  display: inline-flex; align-items: center; gap: 5px;
+  padding: 5px 11px; border-radius: 999px; cursor: pointer; white-space: nowrap;
+  border: 1px solid var(--borde, #CBD5E1); background: var(--sup-2, #F6F7F9);
+  color: var(--suave, #475569); font-family: Inter, system-ui, sans-serif; font-size: 12px; font-weight: 600;
+  transition: background .2s, border-color .2s, box-shadow .2s;
+}
+.sp-boton:hover { border-color: rgba(217, 100, 30, .55); color: #C2541A; box-shadow: 0 2px 8px rgba(15, 23, 42, .08); }
+.sp-boton:focus-visible { outline: 2px solid #D9641E; outline-offset: 2px; }
+.sp-boton.reactivar { border-color: rgba(47, 107, 79, .45); background: rgba(47, 107, 79, .08); color: #2F6B4F; }
+.sp-boton.reactivar:hover { background: rgba(47, 107, 79, .16); color: #2F6B4F; }
+html[data-fondo="oscuro"] .sp-boton.reactivar { color: #8FC7A8; border-color: rgba(143, 199, 168, .45); }
+
+/* Tarjeta en pausa: apagada pero legible */
+.sp-tarjeta-pausa { position: relative; }
+.sp-tarjeta-pausa > .sp-apagado { opacity: .62; }
+
+.sp-franja {
+  margin-top: 12px; padding: 10px 12px; border-radius: 12px;
+  background: rgba(217, 100, 30, .08); border: 1px dashed rgba(217, 100, 30, .55);
+  font-family: Inter, system-ui, sans-serif; font-size: 12.5px; color: var(--texto, #1F2937); line-height: 1.45;
+}
+.sp-franja-tit { display: flex; align-items: center; gap: 6px; font-family: Manrope, Inter, sans-serif; font-weight: 700; font-size: 13px; color: #C2541A; }
+.sp-franja-mot { margin-top: 4px; word-break: break-word; }
+.sp-franja-mot b { font-weight: 600; }
+.sp-franja-nota { margin-top: 4px; font-size: 11.5px; color: var(--suave, #64748B); }
+html[data-fondo="oscuro"] .sp-franja { background: rgba(242, 165, 107, .1); border-color: rgba(242, 165, 107, .5); }
+html[data-fondo="oscuro"] .sp-franja-tit { color: #F2A56B; }
+
+.sp-ventana { max-width: 580px; }
+.sp-ventana textarea {
+  width: 100%; box-sizing: border-box; padding: 10px 12px; border-radius: 10px; font: inherit; font-size: 13.5px; resize: vertical;
+  border: 1px solid var(--me-borde); background: var(--me-sup); color: var(--me-texto); outline: none;
+}
+.sp-ventana textarea:focus { border-color: #D9641E; box-shadow: 0 0 0 3px rgba(217, 100, 30, .15); }
+.sp-opc { font-weight: 400; color: var(--me-suave); }
+.sp-lista { margin: 0; padding-left: 18px; line-height: 1.55; font-size: 12.5px; }
+.sp-pend { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(217, 100, 30, .1); color: #A8471A; font-size: 12.5px; line-height: 1.45; }
+html[data-fondo="oscuro"] .sp-pend { color: #F2A56B; }
+.sp-check { display: flex; align-items: flex-start; gap: 8px; margin-top: 8px; cursor: pointer; color: var(--me-texto); min-height: 28px; }
+.sp-check input { width: 18px; height: 18px; accent-color: #D9641E; margin-top: 1px; flex-shrink: 0; }
+.sp-hist-tit { color: var(--me-texto); }
+.sp-tabla { width: 100%; border-collapse: collapse; font-size: 12.5px; }
+.sp-tabla th { text-align: left; font-size: 11px; font-weight: 600; color: var(--me-suave); padding: 4px 6px; border-bottom: 1px solid var(--me-borde); }
+.sp-tabla td { padding: 6px; border-bottom: 1px solid var(--me-borde); vertical-align: top; }
+.sp-tabla td:first-child, .sp-tabla td:nth-child(2) { white-space: nowrap; }
+.sp-eti { display: inline-block; padding: 1px 8px; border-radius: 999px; background: rgba(217, 100, 30, .12); color: #C2541A; font-size: 11px; font-weight: 600; }
+.sp-suave { color: var(--me-suave); font-size: 11.5px; margin-top: 2px; }
+
+/* Marca pequeña junto al nombre de la sección en listas */
+.sp-mini { display: inline-flex; align-items: center; gap: 3px; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 10.5px; font-weight: 600; background: rgba(217, 100, 30, .12); color: #C2541A; vertical-align: middle; }
+html[data-fondo="oscuro"] .sp-mini, html[data-fondo="oscuro"] .sp-eti { color: #F2A56B; }

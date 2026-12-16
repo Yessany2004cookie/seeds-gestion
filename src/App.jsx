@@ -11,6 +11,7 @@ import { useVista, SelectorVista, EstilosVistas } from "./vistas";
 import { ContabilidadPage } from "./contabilidad";
 import { ResumenMesInicio } from "./resumenMesInicio";
 import { BotonEditarMaestro, VentanaMaestro } from "./maestroEditar";
+import { BotonPausa, FranjaPausa, VentanaPausa, pausadaEnMesNombre, pausadaHoy } from "./seccionPausa";
 import { detalleSecciones, maestrosDe, MaestrosTarjeta, useOficina, SueldosOficina, useAbiertas, FlechaDetalle, DetalleSeccion } from "./seccionDetalle";
 import { GrupoPage } from "./navegacion";
 import { InicioSoft } from "./inicioSoft";
@@ -763,7 +764,7 @@ export default function App() {
   const [loading, setLoading] = useState(true);
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [gruposAbiertos, setGruposAbiertos] = useState({});
-  const [data, setData] = useState({ sucursales:[], maestros:[], secciones:[], padres:[], alumnos:[], facturas:[], gastos:[], materiales:[], ventas_material:[], conceptos_graduacion:[], cobros_graduacion:[], otros_ingresos:[], gastos_graduacion:[], deudas:[], cuentas_por_pagar:[] });
+  const [data, setData] = useState({ sucursales:[], maestros:[], secciones:[], padres:[], alumnos:[], facturas:[], gastos:[], materiales:[], ventas_material:[], conceptos_graduacion:[], cobros_graduacion:[], otros_ingresos:[], gastos_graduacion:[], deudas:[], cuentas_por_pagar:[], secciones_pausas:[] });
   const [sucursalActiva, setSucursalActiva] = useState(null); // id de la sucursal seleccionada
   const [toast, setToast] = useState(null);
   // Rol del usuario: "cargando" | "admin" | "docente" | "sin_acceso"
@@ -814,7 +815,10 @@ export default function App() {
       try{ deudas=await db.all("deudas"); }catch(x){ deudas=[]; }
       let cuentas_por_pagar=[];
       try{ cuentas_por_pagar=await db.all("cuentas_por_pagar"); }catch(x){ cuentas_por_pagar=[]; }
-      setData({sucursales,maestros,secciones,padres,alumnos,facturas,gastos,materiales,ventas_material,conceptos_graduacion,cobros_graduacion,otros_ingresos,gastos_graduacion,deudas,cuentas_por_pagar});
+      // Historial de secciones en pausa (supabase/secciones_pausa.sql)
+      let secciones_pausas=[];
+      try{ secciones_pausas=await db.all("secciones_pausas"); }catch(x){ secciones_pausas=[]; }
+      setData({sucursales,maestros,secciones,padres,alumnos,facturas,gastos,materiales,ventas_material,conceptos_graduacion,cobros_graduacion,otros_ingresos,gastos_graduacion,deudas,cuentas_por_pagar,secciones_pausas});
       // Elegir sucursal activa: la guardada, o la primera disponible
       setSucursalActiva(prev=>{
         if(prev && sucursales.some(s=>s.id===prev)) return prev;
@@ -1106,7 +1110,7 @@ function resumenParaAsistente(data, nombreSucursal){
   const maestroDe=(sid)=>(data.maestros||[]).find(m=>(m.secciones_ids||[]).includes(sid));
   const nivelDe=(nombre)=>{const t=String(nombre||"");const anio=(t.match(/(20\d{2})/)||[])[1];const sinAnio=t.replace(/(20\d{2})/,"");const m=sinAnio.match(/^(.*?)(\d+)\s*[,\-]?\s*$/)||sinAnio.match(/^(.*?)(\d+)/);return {programa:(m?m[1]:sinAnio).replace(/[,\-]/g," ").replace(/\s+/g," ").trim()||t.trim(),nivel:m?Number(m[2]):null,anio:anio?Number(anio):null};};
   const secActivas=data.secciones.filter(s=>s.activa!==false);
-  const secciones=secActivas.map(s=>{const mo=maestroDe(s.id);const nv=nivelDe(s.nombre);return {seccion:s.nombre,programa:nv.programa,nivel:nv.nivel,anio:nv.anio,horario:s.horario||"",mensualidad:Number(s.mensualidad)||0,alumnos_activos:activos.filter(a=>a.seccion_id===s.id).length,becados:becados.filter(a=>a.seccion_id===s.id).length,maestro:mo?codMaestro[mo.id]:"sin asignar"};});
+  const secciones=secActivas.map(s=>{const mo=maestroDe(s.id);const nv=nivelDe(s.nombre);return {seccion:s.nombre,programa:nv.programa,nivel:nv.nivel,anio:nv.anio,horario:s.horario||"",mensualidad:Number(s.mensualidad)||0,alumnos_activos:activos.filter(a=>a.seccion_id===s.id).length,becados:becados.filter(a=>a.seccion_id===s.id).length,maestro:mo?codMaestro[mo.id]:"sin asignar",...(pausadaHoy(s)?{en_pausa:true,motivo_pausa:s.pausa_motivo||""}:{})};});
   const maestros=(data.maestros||[]).map(m=>({codigo:codMaestro[m.id],salario_mensual:Number(m.salario)||0,grupos:(m.secciones_ids||[]).map(id=>data.secciones.find(s=>s.id===id)?.nombre).filter(Boolean)}));
   // Posibles uniones: grupos pequeños del mismo programa con nivel igual o de diferencia 1
   const promGrupo=secciones.length?secciones.reduce((a,x)=>a+x.alumnos_activos,0)/secciones.length:0;
@@ -1386,7 +1390,7 @@ function Dashboard({data,setPage,loadData,showToast,ver=()=>true}){
     {k:"parcial",l:"Con abono",n:cm.filter(f=>f.estado==="parcial").length},
     {k:"pendiente",l:"Pendientes",n:cm.filter(f=>f.estado==="pendiente").length},
   ];
-  const secciones=data.secciones.filter(s=>s.activa!==false).map(s=>({nombre:s.nombre,n:activos.filter(a=>a.seccion_id===s.id).length})).filter(s=>s.n>0).sort((a,b)=>b.n-a.n).slice(0,4);
+  const secciones=data.secciones.filter(s=>s.activa!==false&&!pausadaHoy(s)).map(s=>({nombre:s.nombre,n:activos.filter(a=>a.seccion_id===s.id).length})).filter(s=>s.n>0).sort((a,b)=>b.n-a.n).slice(0,4);
   const nombreAl=Object.fromEntries(data.alumnos.map(a=>[a.id,a.nombre]));
   const fmtF=(f)=>{if(!f)return"—";const[y,m,d]=String(f).slice(0,10).split("-");return `${d}/${m}/${y}`;};
   // Pagos recientes: en el mes actual, los últimos; en un mes pasado, los últimos de ese mes
@@ -1665,6 +1669,7 @@ function SeccionesPage({data,loadData,showToast,sucursalActiva}){
   const detalleSec=useMemo(()=>detalleSecciones(data,oficina),[data,oficina]);
   const[abiertas,alternar]=useAbiertas();
   const[pasarDe,setPasarDe]=useState(null); // sección de la que se pasan alumnos
+  const[pausaDe,setPausaDe]=useState(null); // sección que se pausa o reactiva
   const open=(s=null)=>{setForm(s?{nombre:s.nombre,horario:s.horario||"",descripcion:s.descripcion||"",mensualidad:s.mensualidad||""}:{nombre:"",horario:"",descripcion:"",mensualidad:""});setModal(s?.id||"new");};
 
   const abrirMover=(s)=>{setDestino("");setMoverModal(s);};
@@ -1704,11 +1709,12 @@ function SeccionesPage({data,loadData,showToast,sucursalActiva}){
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16,flexWrap:"wrap",gap:8}}><p style={{fontSize:13,color:"#64748B",margin:0}}>{seccionesSuc.length} {seccionesSuc.length===1?"sección":"secciones"} en <strong>{nombreSuc}</strong></p><button onClick={()=>open()} style={btn()}><Plus size={15}/>Nueva sección</button></div>
     <SueldosOficina lista={oficina} guardar={guardarOficina}/>
     <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(280px,1fr))",gap:14,alignItems:"start"}}>
-      {seccionesSuc.map(s=>{const ac=data.alumnos.filter(a=>a.seccion_id===s.id&&a.estado==="activo").length;return(<div key={s.id} style={card}><div style={{display:"flex",justifyContent:"space-between",alignItems:"start"}}><div><h3 style={{fontSize:15,fontWeight:700,color:"#1E293B",margin:0}}>{s.nombre}</h3>{s.horario&&<p style={{fontSize:12,color:"#64748B",margin:"4px 0 0"}}>{s.horario}</p>}<MaestrosTarjeta nombres={maestrosDe(data,s.id)}/></div><div style={{display:"flex",gap:4}}><button onClick={()=>abrirMover(s)} title="Mover a otra sucursal" style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Send size={15} color="#7C3AED"/></button><button onClick={()=>open(s)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Edit size={15} color="#64748B"/></button><button onClick={()=>del(s.id)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Trash2 size={15} color="#EF4444"/></button></div></div><div style={{marginTop:12,display:"flex",gap:12}}><span style={{...badge("#2563EB"),display:"flex",alignItems:"center",gap:4}}><Users size={12}/>{ac}</span><span style={{...badge("#059669"),display:"flex",alignItems:"center",gap:4}}><DollarSign size={12}/>L {(Number(s.mensualidad)||0).toLocaleString()}</span>{ac>0&&<span style={{marginLeft:"auto"}}><BotonCambiarSeccion texto="Pasar alumnos" onClick={()=>setPasarDe(s.id)}/></span>}</div>{s.descripcion&&<p style={{fontSize:12,color:"#94A3B8",margin:"10px 0 0"}}>{s.descripcion}</p>}<FlechaDetalle abierto={!!abiertas[s.id]} onClick={()=>alternar(s.id)}/>{abiertas[s.id]&&<DetalleSeccion d={detalleSec[s.id]} precio={Number(s.mensualidad)||0}/>}</div>);})}
+      {seccionesSuc.map(s=>{const ac=data.alumnos.filter(a=>a.seccion_id===s.id&&a.estado==="activo").length;const enPausa=pausadaHoy(s);return(<div key={s.id} style={card} className={enPausa?"sp-tarjeta-pausa":undefined}><div style={{display:"flex",justifyContent:"space-between",alignItems:"start"}}><div className={enPausa?"sp-apagado":undefined}><h3 style={{fontSize:15,fontWeight:700,color:"#1E293B",margin:0}}>{s.nombre}</h3>{s.horario&&<p style={{fontSize:12,color:"#64748B",margin:"4px 0 0"}}>{s.horario}</p>}<MaestrosTarjeta nombres={maestrosDe(data,s.id)}/></div><div style={{display:"flex",gap:4}}><button onClick={()=>abrirMover(s)} title="Mover a otra sucursal" style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Send size={15} color="#7C3AED"/></button><button onClick={()=>open(s)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Edit size={15} color="#64748B"/></button><button onClick={()=>del(s.id)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Trash2 size={15} color="#EF4444"/></button></div></div><div style={{marginTop:12,display:"flex",gap:12,flexWrap:"wrap",alignItems:"center"}}><span style={{...badge("#2563EB"),display:"flex",alignItems:"center",gap:4}}><Users size={12}/>{ac}</span><span style={{...badge("#059669"),display:"flex",alignItems:"center",gap:4}}><DollarSign size={12}/>L {(Number(s.mensualidad)||0).toLocaleString()}</span><span style={{marginLeft:"auto",display:"flex",gap:6,flexWrap:"wrap",justifyContent:"flex-end"}}><BotonPausa seccion={s} onClick={()=>setPausaDe(s.id)}/>{ac>0&&<BotonCambiarSeccion texto="Pasar alumnos" onClick={()=>setPasarDe(s.id)}/>}</span></div><FranjaPausa seccion={s}/>{s.descripcion&&<p style={{fontSize:12,color:"#94A3B8",margin:"10px 0 0"}}>{s.descripcion}</p>}<FlechaDetalle abierto={!!abiertas[s.id]} onClick={()=>alternar(s.id)}/>{abiertas[s.id]&&<DetalleSeccion d={detalleSec[s.id]} precio={Number(s.mensualidad)||0}/>}</div>);})}
       {seccionesSuc.length===0&&<div style={{...card,gridColumn:"1/-1"}}><p style={{fontSize:13,color:"#94A3B8",textAlign:"center"}}>No hay secciones en {nombreSuc}. Crea la primera con el botón de arriba.</p></div>}
     </div>
     {modal&&<Modal title={modal==="new"?"Nueva sección":"Editar sección"} onClose={()=>setModal(null)} onSave={sv}><Field label="Nombre" value={form.nombre} onChange={v=>setForm({...form,nombre:v})} placeholder="Ej: Grupo A"/><Field label="Horario" value={form.horario} onChange={v=>setForm({...form,horario:v})} placeholder="Lun-Mié 3-4 PM"/><Field label="Mensualidad (L)" value={form.mensualidad} onChange={v=>setForm({...form,mensualidad:v})} type="number"/><Field label="Descripción" value={form.descripcion} onChange={v=>setForm({...form,descripcion:v})} multiline/></Modal>}
 
+    {pausaDe&&data.secciones.find(x=>x.id===pausaDe)&&<VentanaPausa data={data} seccion={data.secciones.find(x=>x.id===pausaDe)} pausas={data.secciones_pausas} showToast={showToast} onCerrar={()=>setPausaDe(null)} onHecho={loadData}/>}
     {pasarDe&&<VentanaCambioSeccion data={{...data,secciones:seccionesSuc}} seccion={pasarDe} showToast={showToast} onCerrar={()=>setPasarDe(null)} onHecho={loadData}/>}
     {/* Modal mover sección a otra sucursal */}
     {moverModal&&<Modal title="↗️ Mover sección a otra sucursal" onClose={()=>setMoverModal(null)} onSave={moverSeccion}>
@@ -1850,6 +1856,7 @@ function FacturasPage({data,loadData,showToast}){
     const mes = form.mes_correspondiente || MESES[new Date().getMonth()];
     const sec = data.secciones.find(s=>s.id===bulkSec);
     if(!sec){showToast("Sección no encontrada","error");return;}
+    if(pausadaEnMesNombre(sec,data.secciones_pausas,mes,new Date().getFullYear())){showToast(`${sec.nombre.trim()} está en pausa en ${mes}: no se le crean cobros`,"error");return;}
     const alumnosSec = data.alumnos.filter(a=>a.seccion_id===bulkSec && a.estado==="activo");
     if(alumnosSec.length===0){showToast("No hay alumnos activos en esta sección","error");return;}
     // Alumnos que ya NO necesitan cobro de este mes:
@@ -1998,7 +2005,7 @@ function FacturasPage({data,loadData,showToast}){
           <div style={{marginBottom:12}}><label style={label}>Sección *</label>
             <select value={bulkSec} onChange={e=>setBulkSec(e.target.value)} style={{...input,cursor:"pointer"}}>
               <option value="">Seleccionar sección</option>
-              {data.secciones.map(s=><option key={s.id} value={s.id}>{s.nombre} — L {s.mensualidad}</option>)}
+              {data.secciones.map(s=><option key={s.id} value={s.id}>{s.nombre} — L {s.mensualidad}{pausadaHoy(s)?" (en pausa)":""}</option>)}
             </select>
           </div>
           <div style={{marginBottom:12}}><label style={label}>Mes a cobrar *</label>
@@ -2010,6 +2017,12 @@ function FacturasPage({data,loadData,showToast}){
         <div>
           {bulkSec&&(()=>{
             const sec=data.secciones.find(s=>s.id===bulkSec);
+            const mesP=form.mes_correspondiente||MESES[new Date().getMonth()];
+            if(pausadaEnMesNombre(sec,data.secciones_pausas,mesP,new Date().getFullYear()))return(<div style={{background:"#FFF7ED",borderRadius:8,padding:14,fontSize:12.5,border:"1px dashed #FDBA74",color:"#9A3412",lineHeight:1.5}}>
+              <div style={{fontWeight:700,marginBottom:4}}>⏸ {sec?.nombre} está en pausa en {mesP}</div>
+              <div><b>Motivo:</b> {sec?.pausa_motivo||"—"}</div>
+              <div style={{marginTop:6}}>No se crean cobros mientras esté en pausa. Para cobrar, reactívela en Secciones.</div>
+            </div>);
             const als=data.alumnos.filter(a=>a.seccion_id===bulkSec&&a.estado==="activo");
             const becados=als.filter(a=>a.beca===true);
             const mes=form.mes_correspondiente||MESES[new Date().getMonth()];
@@ -2570,7 +2583,9 @@ function RecordatoriosPage({data,showToast}){
   const[ultimos,setUltimos]=useState({});
   useEffect(()=>{ultimosRecordatorios(mes,anioRec).then(setUltimos);},[mes,anioRec]);
   const anotar=(ids,canal)=>{const ahora=new Date().toISOString();setUltimos(p=>{const n={...p};ids.forEach(id=>{n[id]={fecha:ahora,canal};});return n;});registrarRecordatorios(ids.map(alumno_id=>({alumno_id,mes,anio:anioRec,canal})));};
-  const contactos=(selSec?data.alumnos.filter(a=>a.seccion_id===selSec&&a.estado==="activo"):data.alumnos.filter(a=>a.estado==="activo")).filter(al=>al.beca!==true).filter(al=>!data.facturas.some(f=>f.alumno_id===al.id&&f.mes_correspondiente===mes&&f.estado==="pagada"&&(f.tipo_factura||"cobro")==="cobro")).map(al=>{const p=data.padres.find(p=>p.id===al.padre_id);const sec=data.secciones.find(s=>s.id===al.seccion_id);const cobro=data.facturas.find(f=>f.alumno_id===al.id&&f.mes_correspondiente===mes&&(f.tipo_factura||"cobro")==="cobro");const mora=cobro?calcMora(cobro, data.secciones, data.alumnos):0;const base=(Number(al.monto_personalizado)>0)?Number(al.monto_personalizado):Number(sec?.mensualidad)||0;return{alumno_id:al.id,alumno:al.nombre,padre:p?.nombre,telefono:p?.telefono,email:p?.email,seccion:sec?.nombre,monto:base+mora,mora};});
+  const contactos=(selSec?data.alumnos.filter(a=>a.seccion_id===selSec&&a.estado==="activo"):data.alumnos.filter(a=>a.estado==="activo")).filter(al=>al.beca!==true).filter(al=>!data.facturas.some(f=>f.alumno_id===al.id&&f.mes_correspondiente===mes&&f.estado==="pagada"&&(f.tipo_factura||"cobro")==="cobro"))
+    // Sección en pausa este mes: solo se recuerda si quedó un cobro pendiente sin anular
+    .filter(al=>{const sc=data.secciones.find(s=>s.id===al.seccion_id);if(!pausadaEnMesNombre(sc,data.secciones_pausas,mes,anioRec))return true;return data.facturas.some(f=>f.alumno_id===al.id&&f.mes_correspondiente===mes&&(f.tipo_factura||"cobro")==="cobro"&&(f.estado==="pendiente"||f.estado==="parcial"));}).map(al=>{const p=data.padres.find(p=>p.id===al.padre_id);const sec=data.secciones.find(s=>s.id===al.seccion_id);const cobro=data.facturas.find(f=>f.alumno_id===al.id&&f.mes_correspondiente===mes&&(f.tipo_factura||"cobro")==="cobro");const mora=cobro?calcMora(cobro, data.secciones, data.alumnos):0;const base=(Number(al.monto_personalizado)>0)?Number(al.monto_personalizado):Number(sec?.mensualidad)||0;return{alumno_id:al.id,alumno:al.nombre,padre:p?.nombre,telefono:p?.telefono,email:p?.email,seccion:sec?.nombre,monto:base+mora,mora};});
   const envUno=(c)=>{if(!c.telefono){showToast(`${c.alumno}: Sin teléfono`,"error");return;}const msg=mensaje.replace("{mes}",mes).replace("{monto}",c.monto.toLocaleString());abrirWhatsApp(c.telefono,msg);setEnviados(p=>[...p,c.alumno_id]);anotar([c.alumno_id],"whatsapp");showToast(`Chat abierto: ${c.padre||c.alumno}`);};
   const envTodos=()=>{const ct=contactos.filter(c=>c.telefono&&!enviados.includes(c.alumno_id));if(!ct.length){showToast("Sin pendientes","error");return;}setEnviando(true);let i=0;const iv=setInterval(()=>{if(i>=ct.length){clearInterval(iv);setEnviando(false);showToast(`✓ ${ct.length} enviados`);return;}envUno(ct[i]);i++;},2500);};
   const envEmail=()=>{const ct=contactos.filter(c=>c.email&&!enviados.includes(c.alumno_id));if(!ct.length){showToast("Sin correos","error");return;}const msg=mensaje.replace("{mes}",mes).replace("{monto}","su monto");window.open(`mailto:${ct.map(c=>c.email).join(",")}?subject=${encodeURIComponent("Recordatorio - Seeds")}&body=${encodeURIComponent(msg)}`,"_blank");setEnviados(p=>[...p,...ct.map(c=>c.alumno_id)]);anotar(ct.map(c=>c.alumno_id),"correo");showToast(`Correo con ${ct.length} destinatarios`);};

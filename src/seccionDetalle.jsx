@@ -15,6 +15,9 @@
 //                 administración escribe; ajustes_sistema clave "sueldos_oficina"),
 //                 en partes iguales entre los grupos.
 //  «Grupos existentes» = secciones activas con al menos un alumno activo.
+//  Una sección EN PAUSA no cuenta: no tiene ingreso ni gastos, no se le
+//  carga salario del maestro y los gastos compartidos se reparten entre
+//  los demás grupos (src/seccionPausa.jsx).
 //  Solo lectura: no escribe nada en la base de datos.
 // ════════════════════════════════════════════════════════════
 import { useState } from "react";
@@ -86,7 +89,8 @@ export function useOficina() {
 export function detalleSecciones(data, oficina = OFICINA_INICIAL) {
   const secs = (data.secciones || []).filter((s) => s.activa !== false);
   const activosDe = (sid) => (data.alumnos || []).filter((a) => a.seccion_id === sid && esActivo(a));
-  const conAlumnos = secs.filter((s) => activosDe(s.id).length > 0);
+  const enPausa = (s) => s.pausada === true;
+  const conAlumnos = secs.filter((s) => !enPausa(s) && activosDe(s.id).length > 0);
   const nGrupos = conAlumnos.length;
   const mant = mantenimientoMensual(data).filter((x) => x.monto > 0);
   const servicios = mant.reduce((t, x) => t + x.monto, 0);
@@ -103,12 +107,13 @@ export function detalleSecciones(data, oficina = OFICINA_INICIAL) {
     const porMonto = new Map();
     conDesc.forEach((a) => { const m = num(a.monto_personalizado); porMonto.set(m, (porMonto.get(m) || 0) + 1); });
     const descuentos = [...porMonto.entries()].sort((a, b) => a[0] - b[0]).map(([paga, n]) => ({ paga, n, menos: precio - paga }));
-    const ingreso = als.reduce((t, a) => t + cuotaDe(a, s), 0);
+    const ingreso = enPausa(s) ? 0 : als.reduce((t, a) => t + cuotaDe(a, s), 0);
     const sinRebaja = als.length * precio;
     const maestros = (data.maestros || []).filter((m) => Array.isArray(m.secciones_ids) && m.secciones_ids.includes(s.id) && num(m.salario) > 0)
       .map((m) => ({ nombre: String(m.nombre || "").trim(), grupos: m.secciones_ids.length, monto: num(m.salario) / Math.max(1, m.secciones_ids.length) }));
-    const cuenta = als.length > 0 && nGrupos > 0;
-    const gMaestro = maestros.reduce((t, m) => t + m.monto, 0);
+    const pausada = enPausa(s);
+    const cuenta = !pausada && als.length > 0 && nGrupos > 0;
+    const gMaestro = pausada ? 0 : maestros.reduce((t, m) => t + m.monto, 0);
     const gDisney = cuenta ? disney / nGrupos : 0;
     const gServicios = cuenta ? servicios / nGrupos : 0;
     const gOficina = cuenta ? totalOficina / nGrupos : 0;
@@ -117,7 +122,7 @@ export function detalleSecciones(data, oficina = OFICINA_INICIAL) {
       alumnos: als.length, becas: becas.length, conDesc: conDesc.length, descuentos,
       rebajaBecas: becas.length * precio, rebajaDesc: conDesc.reduce((t, a) => t + (precio - num(a.monto_personalizado)), 0),
       ingreso, sinRebaja, maestros, gMaestro, gDisney, gServicios, gasto, queda: ingreso - gasto,
-      nGrupos, disney, servicios, cuenta,
+      nGrupos, disney, servicios, cuenta, pausada,
       gOficina, totalOficina,
       oficina: ofi.map((x, i) => ({ k: `o${i}`, t: x.t || "Otro sueldo", monto: num(x.m), grupo: cuenta ? num(x.m) / nGrupos : 0 })),
       mant: mant.map((x) => ({ ...x, grupo: cuenta ? x.monto / nGrupos : 0 })),
@@ -141,6 +146,17 @@ const Barra = ({ v, total, c }) => (
 
 export function DetalleSeccion({ d, precio }) {
   if (!d) return null;
+  if (d.pausada) return (
+    <div className="sd-panel">
+      <div className="sd-kpis">
+        <div className="sd-k"><div className="sd-k-t">Alumnos</div><div className="sd-k-v">{d.alumnos}</div></div>
+        <div className="sd-k" style={{ "--sd-c": "#7C3AED" }}><div className="sd-k-t">Con beca</div><div className="sd-k-v">{d.becas}</div></div>
+        <div className="sd-k" style={{ "--sd-c": "#B7791F" }}><div className="sd-k-t">Descuento</div><div className="sd-k-v">{d.conDesc}</div></div>
+      </div>
+      <div className="sd-ingreso"><div><div className="sd-k-t">Ingreso y gastos del grupo</div><div className="sd-ing-v sd-cifra">{L(0)}</div></div></div>
+      <div className="sd-nota">Sección en pausa: no genera ingresos ni gastos. No se le carga salario del maestro, y Disney, el mantenimiento y los sueldos de oficina se reparten entre los otros {d.nGrupos} grupos.</div>
+    </div>
+  );
   const lineas = [
     { t: "Maestro", v: d.gMaestro, c: "#D9641E", s: d.maestros.length ? d.maestros.map((m) => `${m.nombre}${m.grupos > 1 ? ` (salario ÷ ${m.grupos} grupos)` : ""}`).join(" · ") : "Sin maestro asignado en Maestros" },
     { t: "Disney", v: d.gDisney, c: "#5B6CC2", s: d.cuenta ? `${L(d.disney)} al mes ÷ ${d.nGrupos} grupos` : "No se le carga: grupo sin alumnos" },
