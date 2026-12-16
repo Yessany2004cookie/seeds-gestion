@@ -28,6 +28,7 @@ const MESES_N = ["enero", "febrero", "marzo", "abril", "mayo", "junio", "julio",
 const mesTexto = (ym) => { const [y, m] = ym.split("-"); return `${MESES_N[Number(m) - 1]} ${y}`; };
 const hoyYM = () => new Date().toLocaleDateString("en-CA").slice(0, 7);
 const pct = (a, b) => (b > 0 ? Math.round((a / b) * 1000) / 10 : 0);
+const NADA = new Set();
 const sumarDias = (iso, d) => { const f = new Date(iso + "T12:00:00"); f.setDate(f.getDate() + d); return f.toLocaleDateString("en-CA"); };
 
 export const MOTIVOS = [
@@ -54,14 +55,16 @@ export const mensajeEncuesta = (padre, alumno, token) =>
 export const linkWhatsApp = (tel, texto) => `https://wa.me/${telWa(tel)}?text=${encodeURIComponent(texto)}`;
 
 // ── Cálculo por sección ──
-function contar(alumnos, periodo) {
+// movidos: alumnos que llegaron a su sección por un cambio de sección
+// (src/cambioSeccion.jsx). No son alumnos nuevos del grupo.
+function contar(alumnos, periodo, movidos = NADA) {
   const inicio = {};
-  alumnos.forEach((a) => { const k = a.seccion_id || "_"; if (a.fecha_ingreso && (!inicio[k] || a.fecha_ingreso < inicio[k])) inicio[k] = a.fecha_ingreso; });
+  alumnos.forEach((a) => { if (movidos.has(a.id)) return; const k = a.seccion_id || "_"; if (a.fecha_ingreso && (!inicio[k] || a.fecha_ingreso < inicio[k])) inicio[k] = a.fecha_ingreso; });
   let activos = 0, sumados = 0, bajas = 0, bajasSinFecha = 0;
   alumnos.forEach((a) => {
     if (a.estado === "activo") activos++;
     const ing = a.fecha_ingreso || "";
-    if (periodo === "todo") { const ini = inicio[a.seccion_id || "_"]; if (ini && a.seccion_id && ing > sumarDias(ini, 7)) sumados++; }
+    if (periodo === "todo") { const ini = inicio[a.seccion_id || "_"]; if (ini && a.seccion_id && !movidos.has(a.id) && ing > sumarDias(ini, 7)) sumados++; }
     else if (ing.slice(0, 7) === periodo) sumados++;
     if (a.estado === "inactivo") {
       if (periodo === "todo") { bajas++; if (!a.fecha_baja) bajasSinFecha++; }
@@ -71,7 +74,7 @@ function contar(alumnos, periodo) {
   return { activos, sumados, bajas, bajasSinFecha, pct: pct(bajas, activos + bajas) };
 }
 
-export function ResumenMatricula({ data, filterSec, encuestas, showToast }) {
+export function ResumenMatricula({ data, filterSec, encuestas, showToast, movidos }) {
   const [periodo, setPeriodo] = useState("todo");
   const meses = useMemo(() => {
     const s = new Set([hoyYM()]);
@@ -79,10 +82,10 @@ export function ResumenMatricula({ data, filterSec, encuestas, showToast }) {
     return [...s].sort().reverse();
   }, [data.alumnos]);
   const enAlcance = data.alumnos.filter((a) => !filterSec || a.seccion_id === filterSec);
-  const r = contar(enAlcance, periodo);
+  const r = contar(enAlcance, periodo, movidos);
   const sec = data.secciones.find((s) => s.id === filterSec);
   const porSeccion = !filterSec
-    ? data.secciones.map((s) => ({ s, ...contar(data.alumnos.filter((a) => a.seccion_id === s.id), periodo) })).filter((x) => x.activos + x.bajas + x.sumados > 0)
+    ? data.secciones.map((s) => ({ s, ...contar(data.alumnos.filter((a) => a.seccion_id === s.id), periodo, movidos) })).filter((x) => x.activos + x.bajas + x.sumados > 0)
     : [];
   const enMes = periodo !== "todo";
   return (
@@ -97,7 +100,7 @@ export function ResumenMatricula({ data, filterSec, encuestas, showToast }) {
             <option value="todo">Todo el curso</option>
             {meses.map((m) => <option key={m} value={m}>{mesTexto(m)}</option>)}
           </select>
-          <BarraDescargas compacto showToast={showToast} reporte={() => reporteMatricula(data, filterSec, periodo, encuestas?.lista || [])} />
+          <BarraDescargas compacto showToast={showToast} reporte={() => reporteMatricula(data, filterSec, periodo, encuestas?.lista || [], movidos)} />
         </div>
       </div>
       <div className="rm-cuerpo">
@@ -141,11 +144,11 @@ export function ResumenMatricula({ data, filterSec, encuestas, showToast }) {
 // ── Reporte para descargar (Excel y PDF, mismo formato que los reportes) ──
 const VOLV = { si: "Sí", tal_vez: "Tal vez", no: "No" };
 const fechaC = (f) => (f ? new Date(String(f).length === 10 ? f + "T12:00:00" : f).toLocaleDateString("es-HN", { day: "2-digit", month: "2-digit", year: "numeric" }) : "");
-export function reporteMatricula(data, filterSec, periodo, lista) {
+export function reporteMatricula(data, filterSec, periodo, lista, movidos) {
   const sec = data.secciones.find((s) => s.id === filterSec);
   const secs = sec ? [sec] : data.secciones;
-  const filas = secs.map((s) => { const r = contar(data.alumnos.filter((a) => a.seccion_id === s.id), periodo); return { s, r }; }).filter((x) => sec || x.r.activos + x.r.bajas + x.r.sumados > 0);
-  const tot = contar(data.alumnos.filter((a) => !filterSec || a.seccion_id === filterSec), periodo);
+  const filas = secs.map((s) => { const r = contar(data.alumnos.filter((a) => a.seccion_id === s.id), periodo, movidos); return { s, r }; }).filter((x) => sec || x.r.activos + x.r.bajas + x.r.sumados > 0);
+  const tot = contar(data.alumnos.filter((a) => !filterSec || a.seccion_id === filterSec), periodo, movidos);
   const enMes = periodo !== "todo";
   const enPeriodo = (a) => a.estado === "inactivo" && (!enMes || (a.fecha_baja || "").slice(0, 7) === periodo) && (!filterSec || a.seccion_id === filterSec);
   const bajas = data.alumnos.filter(enPeriodo).sort((a, b) => (b.fecha_baja || "").localeCompare(a.fecha_baja || ""));
