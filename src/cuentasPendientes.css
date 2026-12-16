@@ -1,0 +1,19 @@
+/* Finanzas → Lo que nos deben y lo que debemos. Usa .af (Alertas) y el
+   estilo formal de .rf (Rentabilidad): IBM Plex, azul marino y grises;
+   rojo solo para lo que se debe. */
+.cp .cp-cifra { font-family: "IBM Plex Mono", Consolas, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.cp .cp-rojo { color: var(--af-rojo); font-weight: 600; }
+.cp .cp-cero { color: var(--rf-gris-3); }
+.cp table { font-family: "IBM Plex Sans", Arial, sans-serif; }
+.cp table tfoot td { font-weight: 600; color: var(--af-azul); border-top: 2px solid var(--af-azul); }
+.cp .cp-matriz th, .cp .cp-matriz td { white-space: nowrap; }
+.cp .cp-matriz td:first-child, .cp .cp-matriz th:first-child { position: sticky; left: 0; background: var(--af-sup); z-index: 1; }
+.cp tr.cp-grupo td { background: var(--af-sup-2); font-weight: 600; color: var(--af-azul); font-size: 11.5px; text-transform: uppercase; letter-spacing: .5px; }
+.cp tr.cp-sub td { font-weight: 600; color: var(--af-suave); }
+.cp .cp-antes { margin: 10px 0 0; padding: 10px 12px; border: 1px dashed var(--af-borde); border-radius: 4px; font-size: 12.5px; color: var(--rf-gris-2); background: var(--af-sup-2); }
+.cp .cp-antes b { font-family: "IBM Plex Mono", Consolas, monospace; color: var(--rf-gris); font-weight: 500; }
+.cp .cp-h4 { font-size: 13.5px; font-weight: 600; color: var(--af-azul); margin: 18px 0 8px; }
+.cp .cp-mas { display: inline-flex; align-items: center; gap: 6px; margin-top: 10px; background: none; border: none; color: var(--af-azul); font: 600 13px "IBM Plex Sans", Arial, sans-serif; cursor: pointer; padding: 4px 0; }
+.cp .cp-girar { transform: rotate(180deg); }
+.cp .af-kpi-v { font-size: 21px; }
+.cp .cp-matriz tfoot td:first-child { background: var(--af-sup-2); }

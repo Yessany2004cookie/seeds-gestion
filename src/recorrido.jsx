@@ -17,6 +17,8 @@ import { btn, btnO, vidrio } from "./estilo";
 // ════════════════════════════════════════════════════════════
 export const NOVEDADES = [
   // ── Publicado el 16-dic-2026 ──
+  { id: "2026-12-16-cuentas", rol: "admin", fecha: "2026-12-16", titulo: "Lo que nos deben y lo que debemos", ir: "cuentas",
+    texto: "En Finanzas → Lo que nos deben y debemos vea cuánto deben los padres cada mes, el acumulado desde septiembre y por sección, y cuánto debe la escuela en salarios, renta y servicios. Se descarga en Excel y PDF." },
   { id: "2026-12-16-rentabilidad", rol: "admin", fecha: "2026-12-16", titulo: "Rentabilidad de secciones en Finanzas", ir: "rentabilidad",
     texto: "En Finanzas → Rentabilidad de secciones vea cuánto ingresa, cuánto gasta y cuánto le queda a cada grupo, solo para leer. Toque «Analizar con IA» para un resumen de qué grupos pierden, por qué y qué hacer, y descárguelo en PDF." },
   { id: "2026-12-16-permisos", rol: "admin", fecha: "2026-12-16", titulo: "Permisos por usuario y Configuración ordenada", ir: "usuarios",
