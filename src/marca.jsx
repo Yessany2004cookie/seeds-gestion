@@ -14,7 +14,7 @@ import { card, input, btn, btnO, label, AZUL, NARANJA } from "./estilo";
 import { LOGO_SEEDS } from "./logo";
 
 // Pestañas que no se pueden ocultar (Inicio, cobro a padres y la configuración)
-export const PESTANAS_FIJAS = ["dashboard", "facturas", "config", "sistema"];
+export const PESTANAS_FIJAS = ["dashboard", "facturas", "usuarios", "config", "sistema"];
 
 const VACIA = { nombre: null, subtitulo: null, logo: null, etiquetas: {}, ocultas: [] };
 let marca = VACIA;
@@ -232,7 +232,7 @@ export function ConfirmarConClave({ titulo, que, consecuencia, textoBoton = "Con
 }
 
 // ── Panel: Clave de seguridad (en Sistema y respaldos) ──
-export function ClaveSeguridadPanel({ showToast }) {
+export function ClaveSeguridadPanel({ showToast, sinMarco }) {
   const [estado, setEstado] = useState(null); // null cargando | {existe} | {falta:true}
   const [abierto, setAbierto] = useState(false);
   const [f, setF] = useState({ actual: "", nueva: "", repetir: "" });
@@ -255,13 +255,13 @@ export function ClaveSeguridadPanel({ showToast }) {
     setAbierto(false); setF({ actual: "", nueva: "", repetir: "" }); leer();
   };
   return (
-    <div style={card}>
-      <h3 style={{ fontSize: 14, fontWeight: 700, color: AZUL, margin: "0 0 6px" }}>🔒 Clave de seguridad</h3>
+    <div style={sinMarco ? undefined : card}>
+      {!sinMarco && <h3 style={{ fontSize: 14, fontWeight: 700, color: AZUL, margin: "0 0 6px" }}>Clave de seguridad</h3>}
       <p style={{ fontSize: 13, color: "#475569", margin: "0 0 12px" }}>Se pide para <strong>apagar un módulo</strong> u <strong>ocultar una pestaña</strong>, para que nadie lo haga por error o sin permiso. Es distinta a la contraseña para entrar. Guárdela en un lugar seguro: después de 5 intentos incorrectos se bloquea 10 minutos.</p>
       {estado === null ? <div style={{ fontSize: 13, color: "#94A3B8" }}>Cargando…</div>
         : estado.falta ? <div style={{ fontSize: 13, color: "#8E3131" }}>{AVISO_SQL}</div>
         : <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
-            <span style={{ fontSize: 13, fontWeight: 600, color: estado.existe ? "#2F6B4F" : "#A8701E" }}>{estado.existe ? "✓ Clave activa" : "⚠️ Todavía no hay clave"}</span>
+            <span style={{ fontSize: 13, fontWeight: 600, color: estado.existe ? "#2F6B4F" : "#A8701E" }}>{estado.existe ? "Clave activa" : "Todavía no hay clave"}</span>
             <button onClick={() => { setAbierto(true); setError(""); }} style={estado.existe ? btnO : btn()}>{estado.existe ? "Cambiar clave" : "Crear clave"}</button>
           </div>}
       {abierto && <Ventana titulo={estado?.existe ? "Cambiar clave de seguridad" : "Crear clave de seguridad"} onCerrar={() => setAbierto(false)}>
@@ -281,20 +281,20 @@ export function ClaveSeguridadPanel({ showToast }) {
 // ── Panel: Personalizar la plantilla (en Sistema y respaldos) ──
 // pestanas: [{id, label, labelOriginal, grupo}] del menú de administración
 // pestanasDocente: [{id, label}] del portal docente
-export function PersonalizarPanel({ showToast, onEditarMenu, pestanas, grupos, pestanasDocente }) {
+export function PersonalizarPanel({ showToast, onEditarMenu, pestanas, grupos, pestanasDocente, sinMarco }) {
   const m = useMarca();
   const [ocultar, setOcultar] = useState(null);
   const [restablecer, setRestablecer] = useState(false);
   const fila = { display: "flex", alignItems: "center", gap: 10, padding: "8px 0", borderTop: "1px solid #F1F5F9", fontSize: 13 };
   const ocultasLista = pestanas.filter((p) => m.oculta(p.id));
   return (
-    <div style={card}>
+    <div style={sinMarco ? undefined : card}>
       <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "space-between", gap: 12, flexWrap: "wrap", marginBottom: 12 }}>
         <div style={{ minWidth: 0, flex: 1 }}>
-          <h3 style={{ fontSize: 14, fontWeight: 700, color: AZUL, margin: "0 0 6px" }}>🎨 Personalizar el sistema</h3>
-          <p style={{ fontSize: 13, color: "#475569", margin: 0 }}>Cambie el logo, el nombre de la institución y el nombre de cada pestaña. Toque el lápiz ✏️, escriba y presione Enter. También puede hacerlo directo en el menú con el botón <strong>Personalizar</strong>.</p>
+          {!sinMarco && <h3 style={{ fontSize: 14, fontWeight: 700, color: AZUL, margin: "0 0 6px" }}>Personalizar el sistema</h3>}
+          <p style={{ fontSize: 13, color: "#475569", margin: 0 }}>Cambie el logo, el nombre de la institución y el nombre de cada pestaña: toque el nombre, escriba y presione Enter. También puede hacerlo directo en el menú con el botón <strong>Personalizar</strong>.</p>
         </div>
-        <button onClick={onEditarMenu} style={btn()}>✏️ Editar en el menú</button>
+        <button onClick={onEditarMenu} style={btn()}>Editar en el menú</button>
       </div>
 
       <div style={{ display: "flex", gap: 16, alignItems: "center", flexWrap: "wrap", padding: "12px 0", borderTop: "1px solid #F1F5F9" }}>
@@ -322,7 +322,7 @@ export function PersonalizarPanel({ showToast, onEditarMenu, pestanas, grupos, p
                 </div>
                 {PESTANAS_FIJAS.includes(p.id) ? <span style={{ fontSize: 11, color: "#8A94A6" }}>Siempre visible</span>
                   : m.oculta(p.id) ? <button onClick={async () => { const e = await mostrarPestana(p.id); showToast(e || `${p.label}: visible otra vez`, e ? "error" : "success"); }} style={{ ...btnO, padding: "4px 10px", fontSize: 12 }}>Mostrar</button>
-                  : <button onClick={() => setOcultar(p)} style={{ ...btnO, padding: "4px 10px", fontSize: 12, color: "#8E3131" }}>🔒 Ocultar</button>}
+                  : <button onClick={() => setOcultar(p)} style={{ ...btnO, padding: "4px 10px", fontSize: 12, color: "#8E3131" }}>Ocultar</button>}
               </div>
             ))}
           </div>

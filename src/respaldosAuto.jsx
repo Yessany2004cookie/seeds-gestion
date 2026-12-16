@@ -43,7 +43,7 @@ export function RespaldosAutomaticos({ showToast }) {
     const dia = new Date(c.creado).toLocaleDateString("en-CA", { timeZone: "America/Tegucigalpa" });
     a.download = `seeds_respaldo_${dia}_${c.tipo}.json`;
     a.href = URL.createObjectURL(blob); a.click();
-    showToast("✓ Copia descargada");
+    showToast("Copia descargada");
   };
 
   const copiarAhora = async () => {
@@ -51,7 +51,7 @@ export function RespaldosAutomaticos({ showToast }) {
     const { error } = await supabase.rpc("respaldo_hacer_ahora");
     setOcupado(false);
     if (error) { showToast("No se pudo hacer la copia: " + error.message, "error"); return; }
-    showToast("✓ Copia hecha");
+    showToast("Copia hecha");
     cargar();
   };
 
@@ -59,7 +59,7 @@ export function RespaldosAutomaticos({ showToast }) {
 
   if (falta) return (
     <div style={{ background: "#F1F5F9", borderRadius: 8, padding: 12, fontSize: 12, color: "#475569", marginTop: 14 }}>
-      🕑 <strong>Copias automáticas:</strong> todavía no están activadas en la base de datos.
+      <strong>Copias automáticas:</strong> todavía no están activadas en la base de datos.
     </div>
   );
 
@@ -72,16 +72,16 @@ export function RespaldosAutomaticos({ showToast }) {
     <div style={{ marginTop: 14 }}>
       <div style={{ background: atrasada ? "#FEF3C7" : "#ECFDF5", borderRadius: 8, padding: 12, fontSize: 13, color: atrasada ? "#92400E" : "#065F46" }}>
         {ultimaAuto
-          ? <>✅ <strong>Último respaldo automático:</strong> {fechaHN(ultimaAuto.creado)} ({haceCuanto(ultimaAuto.creado)}).</>
-          : <>🕑 <strong>Aún no hay respaldo automático.</strong> El primero se hace el día 1 del próximo mes a las 2:00 AM. Si quiere uno ya, use el botón de abajo.</>}
+          ? <><strong>Último respaldo automático:</strong> {fechaHN(ultimaAuto.creado)} ({haceCuanto(ultimaAuto.creado)}).</>
+          : <><strong>Aún no hay respaldo automático.</strong> El primero se hace el día 1 del próximo mes a las 2:00 AM. Si quiere uno ya, use el botón de abajo.</>}
         <div style={{ fontSize: 12, marginTop: 4, opacity: 0.9 }}>
           La base de datos se copia sola el día 1 de cada mes a las 2:00 AM. Se guardan las copias de los últimos 12 meses.
-          {atrasada && ultimaAuto && " ⚠️ La última copia tiene más de un mes: revise que el proyecto de Supabase no esté pausado."}
+          {atrasada && ultimaAuto && " Atención: la última copia tiene más de un mes: revise que el proyecto de Supabase no esté pausado."}
         </div>
       </div>
 
       <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginTop: 10 }}>
-        <button onClick={copiarAhora} disabled={ocupado} style={btnO}>💾 Hacer una copia ahora</button>
+        <button onClick={copiarAhora} disabled={ocupado} style={btnO}>Hacer una copia ahora</button>
       </div>
 
       {ultima && (

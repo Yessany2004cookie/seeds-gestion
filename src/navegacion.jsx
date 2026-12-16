@@ -46,7 +46,8 @@ export const DESCRIPCIONES = {
   c_cierre: "Cierre el mes contable para que sus números ya no cambien.",
   c_apertura: "Cargue los saldos con los que la escuela empezó a llevar contabilidad.",
   c_catalogo: "La lista de cuentas contables que usa el sistema y cómo se agrupan.",
-  config: "Datos de la institución, sucursales, usuarios y accesos de los docentes.",
+  usuarios: "Elija qué puede ver cada persona: el tipo de acceso y los módulos y pantallas de cada módulo.",
+  config: "Sucursales, comisión bancaria y, por sección, vencimiento, mora, materiales y graduación.",
   sistema: "Respaldos de la información, módulos activos y la personalización del sistema.",
 };
 
