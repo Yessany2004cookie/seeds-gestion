@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { supabase } from "./supabaseClient";
 import { useAjuste, registrarRecordatorios, ultimosRecordatorios } from "./ajustes";
 import { card, input, btn, btnO, label, badge, tono, AZUL as AZUL_MARCA, NARANJA as NARANJA_MARCA } from "./estilo";
@@ -10,6 +10,7 @@ import { FinResumenExcel, FinMaestrosExcel, FinGastosExcel, IngresosExcel, Desca
 import { useVista, SelectorVista, EstilosVistas } from "./vistas";
 import { ContabilidadPage } from "./contabilidad";
 import { ResumenMesInicio } from "./resumenMesInicio";
+import { detalleSecciones, useFijos, useAbiertas, FlechaDetalle, DetalleSeccion } from "./seccionDetalle";
 import { GrupoPage } from "./navegacion";
 import { InicioSoft } from "./inicioSoft";
 import { LINK_FUENTES, CSS_CIFRAS, fuentesExcel, EXCEL_TEXTO, cargarFuentesInforme } from "./tipografia";
@@ -1658,6 +1659,9 @@ function SeccionesPage({data,loadData,showToast,sucursalActiva}){
   const[destino,setDestino]=useState("");
   const seccionesSuc=data.secciones.filter(s=>s.sucursal_id===sucursalActiva);
   const nombreSuc=data.sucursales.find(s=>s.id===sucursalActiva)?.nombre||"";
+  const fijosSec=useFijos();
+  const detalleSec=useMemo(()=>detalleSecciones(data,fijosSec),[data,fijosSec]);
+  const[abiertas,alternar]=useAbiertas();
   const open=(s=null)=>{setForm(s?{nombre:s.nombre,horario:s.horario||"",descripcion:s.descripcion||"",mensualidad:s.mensualidad||""}:{nombre:"",horario:"",descripcion:"",mensualidad:""});setModal(s?.id||"new");};
 
   const abrirMover=(s)=>{setDestino("");setMoverModal(s);};
@@ -1695,8 +1699,8 @@ function SeccionesPage({data,loadData,showToast,sucursalActiva}){
   };
   return(<div>
     <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16,flexWrap:"wrap",gap:8}}><p style={{fontSize:13,color:"#64748B",margin:0}}>{seccionesSuc.length} {seccionesSuc.length===1?"sección":"secciones"} en <strong>{nombreSuc}</strong></p><button onClick={()=>open()} style={btn()}><Plus size={15}/>Nueva sección</button></div>
-    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(280px,1fr))",gap:14}}>
-      {seccionesSuc.map(s=>{const ac=data.alumnos.filter(a=>a.seccion_id===s.id&&a.estado==="activo").length;return(<div key={s.id} style={card}><div style={{display:"flex",justifyContent:"space-between",alignItems:"start"}}><div><h3 style={{fontSize:15,fontWeight:700,color:"#1E293B",margin:0}}>{s.nombre}</h3>{s.horario&&<p style={{fontSize:12,color:"#64748B",margin:"4px 0 0"}}>{s.horario}</p>}</div><div style={{display:"flex",gap:4}}><button onClick={()=>abrirMover(s)} title="Mover a otra sucursal" style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Send size={15} color="#7C3AED"/></button><button onClick={()=>open(s)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Edit size={15} color="#64748B"/></button><button onClick={()=>del(s.id)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Trash2 size={15} color="#EF4444"/></button></div></div><div style={{marginTop:12,display:"flex",gap:12}}><span style={{...badge("#2563EB"),display:"flex",alignItems:"center",gap:4}}><Users size={12}/>{ac}</span><span style={{...badge("#059669"),display:"flex",alignItems:"center",gap:4}}><DollarSign size={12}/>L {(Number(s.mensualidad)||0).toLocaleString()}</span></div>{s.descripcion&&<p style={{fontSize:12,color:"#94A3B8",margin:"10px 0 0"}}>{s.descripcion}</p>}</div>);})}
+    <div style={{display:"grid",gridTemplateColumns:"repeat(auto-fill,minmax(280px,1fr))",gap:14,alignItems:"start"}}>
+      {seccionesSuc.map(s=>{const ac=data.alumnos.filter(a=>a.seccion_id===s.id&&a.estado==="activo").length;return(<div key={s.id} style={card}><div style={{display:"flex",justifyContent:"space-between",alignItems:"start"}}><div><h3 style={{fontSize:15,fontWeight:700,color:"#1E293B",margin:0}}>{s.nombre}</h3>{s.horario&&<p style={{fontSize:12,color:"#64748B",margin:"4px 0 0"}}>{s.horario}</p>}</div><div style={{display:"flex",gap:4}}><button onClick={()=>abrirMover(s)} title="Mover a otra sucursal" style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Send size={15} color="#7C3AED"/></button><button onClick={()=>open(s)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Edit size={15} color="#64748B"/></button><button onClick={()=>del(s.id)} style={{background:"none",border:"none",cursor:"pointer",padding:4}}><Trash2 size={15} color="#EF4444"/></button></div></div><div style={{marginTop:12,display:"flex",gap:12}}><span style={{...badge("#2563EB"),display:"flex",alignItems:"center",gap:4}}><Users size={12}/>{ac}</span><span style={{...badge("#059669"),display:"flex",alignItems:"center",gap:4}}><DollarSign size={12}/>L {(Number(s.mensualidad)||0).toLocaleString()}</span></div>{s.descripcion&&<p style={{fontSize:12,color:"#94A3B8",margin:"10px 0 0"}}>{s.descripcion}</p>}<FlechaDetalle abierto={!!abiertas[s.id]} onClick={()=>alternar(s.id)}/>{abiertas[s.id]&&<DetalleSeccion d={detalleSec[s.id]} precio={Number(s.mensualidad)||0}/>}</div>);})}
       {seccionesSuc.length===0&&<div style={{...card,gridColumn:"1/-1"}}><p style={{fontSize:13,color:"#94A3B8",textAlign:"center"}}>No hay secciones en {nombreSuc}. Crea la primera con el botón de arriba.</p></div>}
     </div>
     {modal&&<Modal title={modal==="new"?"Nueva sección":"Editar sección"} onClose={()=>setModal(null)} onSave={sv}><Field label="Nombre" value={form.nombre} onChange={v=>setForm({...form,nombre:v})} placeholder="Ej: Grupo A"/><Field label="Horario" value={form.horario} onChange={v=>setForm({...form,horario:v})} placeholder="Lun-Mié 3-4 PM"/><Field label="Mensualidad (L)" value={form.mensualidad} onChange={v=>setForm({...form,mensualidad:v})} type="number"/><Field label="Descripción" value={form.descripcion} onChange={v=>setForm({...form,descripcion:v})} multiline/></Modal>}
