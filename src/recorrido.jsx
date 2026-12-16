@@ -17,6 +17,8 @@ import { btn, btnO, vidrio } from "./estilo";
 // ════════════════════════════════════════════════════════════
 export const NOVEDADES = [
   // ── Publicado el 16-dic-2026 ──
+  { id: "2026-12-16-rentabilidad", rol: "admin", fecha: "2026-12-16", titulo: "Rentabilidad de secciones en Finanzas", ir: "rentabilidad",
+    texto: "En Finanzas → Rentabilidad de secciones vea cuánto ingresa, cuánto gasta y cuánto le queda a cada grupo, solo para leer. Toque «Analizar con IA» para un resumen de qué grupos pierden, por qué y qué hacer, y descárguelo en PDF." },
   { id: "2026-12-16-permisos", rol: "admin", fecha: "2026-12-16", titulo: "Permisos por usuario y Configuración ordenada", ir: "usuarios",
     texto: "En Configuración → Usuarios y permisos elige qué puede ver cada persona: marque módulos completos o pantalla por pantalla. Configuración ahora se ordena en bloques que se abren y se cierran." },
   { id: "2026-12-15-marcas-rrhh", rol: "admin", fecha: "2026-12-15", titulo: "Entrada y salida ahora está en Recursos humanos", ir: "rrhh", modulo: "marcas",

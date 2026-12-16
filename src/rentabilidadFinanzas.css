@@ -1,0 +1,21 @@
+/* Finanzas → Rentabilidad de secciones (solo lectura). Reusa .af-* (Alertas),
+   .ia-* (Informe de las encuestas), .rh-barras (gráficas) y .sd-* (detalle). */
+.rf .rf-aviso { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.rf .rf-aviso > svg { flex-shrink: 0; color: #D9641E; }
+.rf .rf-porque { color: var(--af-texto); }
+.rf .rf-porque b { color: var(--af-suave); font-weight: 600; }
+.rf .rf-dos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.rf .rf-dos .af-panel { min-width: 0; }
+.rf .rf-dos > .af-panel:only-child { grid-column: 1 / -1; }
+@media (max-width: 900px) { .rf .rf-dos { grid-template-columns: 1fr; gap: 0; } }
+.rf .rf-ideas .af-h svg { color: #D9641E; }
+.rf .rf-nota-ia { margin: 2px 0 18px; }
+.rf .rf-ofi { margin-top: 4px; }
+.rf .rf-estado { flex-shrink: 0; display: inline-flex; align-items: center; gap: 6px; padding: 3px 9px; border-radius: 12px; font-size: 11.5px; font-weight: 600; white-space: nowrap; }
+.rf .rf-estado::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+.rf .rf-estado.rf-mal { color: var(--af-rojo); background: var(--af-rojo-f); }
+.rf .rf-estado.rf-parcial { color: var(--af-ambar); background: var(--af-ambar-f); }
+.rf .rf-estado.rf-bien { color: var(--af-verde); background: var(--af-verde-f); }
+.rf .rf-queda { margin-left: auto; font-size: 12.5px; color: var(--af-suave); }
+.rf .rf-queda b { font-family: var(--letra-cifra, "IBM Plex Mono", monospace); color: var(--af-verde); }
+.rf .rf-queda.rf-mal b { color: var(--af-rojo); }

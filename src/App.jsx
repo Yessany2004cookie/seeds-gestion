@@ -14,6 +14,7 @@ import { BotonEditarMaestro, VentanaMaestro } from "./maestroEditar";
 import { BotonPausa, FranjaPausa, VentanaPausa, pausadaEnMesNombre, pausadaHoy } from "./seccionPausa";
 import { detalleSecciones, maestrosDe, MaestrosTarjeta, useOficina, SueldosOficina, useAbiertas, FlechaDetalle, DetalleSeccion } from "./seccionDetalle";
 import { GrupoPage } from "./navegacion";
+import { RentabilidadPage } from "./rentabilidadFinanzas";
 import { InicioSoft } from "./inicioSoft";
 import { LINK_FUENTES, CSS_CIFRAS, fuentesExcel, EXCEL_TEXTO, cargarFuentesInforme } from "./tipografia";
 import { useContadorUso, UsoSistemaPanel, ContadorVisible } from "./usoSistema";
@@ -37,7 +38,7 @@ import {
   Send, Home, UserPlus, GraduationCap, Phone, Mail, DollarSign,
   Check, AlertCircle, Menu, RefreshCw, Download, Upload, Award, MessageCircle, Sparkles, ClipboardList,
   ChevronLeft as AtrasIcon, TrendingUp, Heart, Briefcase, Newspaper, MapPin,
-  UserCog, Settings, Building2, Landmark, Layers, Palette, Lock, Puzzle, HardDrive, Database, UserCircle, ArrowLeftRight,
+  UserCog, Settings, Building2, Landmark, Layers, Palette, Lock, Puzzle, HardDrive, Database, UserCircle, ArrowLeftRight, BarChart3,
 } from "lucide-react";
 
 const MESES = ["Enero","Febrero","Marzo","Abril","Mayo","Junio","Julio","Agosto","Septiembre","Octubre","Noviembre","Diciembre"];
@@ -884,7 +885,7 @@ export default function App() {
       {id:"graduacion",label:"Graduación",icon:Award,modulo:"graduacion"}]},
     {id:"finanzas_g",label:"Finanzas",icon:DollarSign,items:[
       {id:"alertas",label:"Alertas",icon:AlertCircle,modulo:"alertas"},{id:"finanzas",label:"Gastos, deudas y caja",icon:DollarSign},
-      {id:"ingresos",label:"Ingresos extra",icon:TrendingUp,modulo:"ingresos"},{id:"reportes",label:"Reportes",icon:FileText}]},
+      {id:"ingresos",label:"Ingresos extra",icon:TrendingUp,modulo:"ingresos"},{id:"rentabilidad",label:"Rentabilidad de secciones",icon:BarChart3},{id:"reportes",label:"Reportes",icon:FileText}]},
     {id:"contab_g",label:"Contabilidad",icon:BookOpen,modulo:"contabilidad",items:[
       {id:"c_resultados",label:"Estado de resultados",icon:TrendingUp},{id:"c_balance",label:"Balance general",icon:BookOpen},
       {id:"c_flujo",label:"Flujo de efectivo",icon:DollarSign},{id:"c_diario",label:"Libro diario",icon:FileText},
@@ -950,6 +951,8 @@ export default function App() {
     ingresos:<IngresosPage {...propsSuc}/>,
     alertas:<AlertasFinanzasPage data={dataSuc} showToast={showToast} sucursalActiva={sucursalActiva}/>,
     finanzas:<FinanzasPage {...propsSuc}/>,
+    // Mismo cálculo que Configuración → Sucursales y secciones: necesita todos los datos (el reparto cuenta los grupos de todas las sucursales)
+    rentabilidad:<RentabilidadPage data={data} showToast={showToast} sucursalActiva={sucursalActiva}/>,
     c_resultados:<ContabilidadPage key="resultados" data={data} showToast={showToast} tabFijo="resultados"/>,
     c_balance:<ContabilidadPage key="balance" data={data} showToast={showToast} tabFijo="balance"/>,
     c_flujo:<ContabilidadPage key="flujo" data={data} showToast={showToast} tabFijo="flujo"/>,
