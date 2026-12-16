@@ -34,6 +34,7 @@ import { DocenteApp, PESTANAS_DOCENTE, PantallaMensaje, AdminDocentesPage, Acces
 import { qrPendiente, AjustesMarcas } from "./marcasDocentes";
 import { UsuariosPermisosPage, Desplegable, CabeceraConfig, clavePermiso } from "./configuracion";
 import { paginaGuardada, usePestana } from "./recordar.js";
+import { ElegirMora, moraInicial, moraElegida } from "./elegirMora";
 import {
   LogIn, LogOut, Users, BookOpen, FileText, CreditCard, Bell,
   Plus, Trash2, Edit, Search, Calendar, X, Eye,
@@ -209,28 +210,34 @@ const linkWhatsAppWeb = (tel, texto="") => {
 // y se ACUMULA: por cada mes de atraso se suma otro tanto del porcentaje.
 // Ej: sección con 12%, factura de L 1000 con 2 meses de atraso → 12%+12% = 24% = L 240.
 // Necesita la lista de secciones para saber el % de la sección del alumno.
-const calcMora = (f, secciones=[], alumnos=[]) => {
-  if (!f || f.estado === "pagada" || f.estado === "anulada" || f.tipo_factura === "comprobante") return 0;
+const calcMora = (f, secciones=[], alumnos=[]) => detalleMora(f, secciones, alumnos).acumulada;
+
+// Detalle de la mora de un cobro pendiente: acumulada (todos los meses de atraso),
+// la de un solo mes y cuántos meses de atraso lleva. Se usa al registrar el pago
+// para que se pueda elegir cuánto se cobró.
+const detalleMora = (f, secciones=[], alumnos=[]) => {
+  const nada = { acumulada: 0, unMes: 0, meses: 0 };
+  if (!f || f.estado === "pagada" || f.estado === "anulada" || f.tipo_factura === "comprobante") return nada;
   // Ubicar la sección del alumno de esta factura
   const al = alumnos.find(a => a.id === f.alumno_id);
   const sec = al ? secciones.find(s => s.id === al.seccion_id) : null;
   // Si este alumno está exento de mora, no se le cobra recargo aunque la sección la tenga
-  if (al && al.mora_exenta === true) return 0;
+  if (al && al.mora_exenta === true) return nada;
   // Si la sección no tiene mora activa o el % es 0, no hay recargo
-  if (!sec || sec.mora_activa !== true || !Number(sec.mora_porcentaje)) return 0;
+  if (!sec || sec.mora_activa !== true || !Number(sec.mora_porcentaje)) return nada;
   const hoy = new Date();
   const mesIdx = MESES.indexOf(f.mes_correspondiente);
-  if (mesIdx === -1) return 0;
+  if (mesIdx === -1) return nada;
   const year = parseInt(String(f.fecha_emision||"").split("-")[0]) || hoy.getFullYear();
   // Día de vencimiento configurable por sección (por defecto 28)
   const diaVenc = Math.min(Math.max(Number(sec.dia_vencimiento)||28,1),31);
   const deadline = new Date(year, mesIdx, diaVenc, 23, 59, 59);
-  if (hoy <= deadline) return 0;
+  if (hoy <= deadline) return nada;
   // Cuántos meses de atraso (mínimo 1 pasado el vencimiento)
   const mesesAtraso = Math.max(1, Math.ceil((hoy - deadline) / (1000*60*60*24*30)));
   const pct = Number(sec.mora_porcentaje) / 100;
-  const recargo = Number(f.monto_total) * pct * mesesAtraso;
-  return Math.round(recargo);
+  const unMes = Number(f.monto_total) * pct;
+  return { acumulada: Math.round(unMes * mesesAtraso), unMes: Math.round(unMes), meses: mesesAtraso };
 };
 
 // Mora que realmente se cobró y quedó guardada en un comprobante de pago.
@@ -1913,7 +1920,7 @@ function FacturasPage({data,loadData,showToast}){
     setImgPreview({dataUrl,texto,phone:padre?.telefono||"",destinatario:padre?.nombre||al?.nombre||"",numero:f.numero_factura});
   };
 
-  const openComp=(cobro=null)=>{if(cobro){const mora=calcMora(cobro, data.secciones, data.alumnos);const base=Number(cobro.saldo)>0?Number(cobro.saldo):Number(cobro.monto_total);setForm({alumno_id:cobro.alumno_id,cobro_id:cobro.id,fecha_pago:new Date().toISOString().split("T")[0],mes_correspondiente:cobro.mes_correspondiente,monto_total:String(base),tipo_pago:"efectivo",notas:"",mora,cobrar_mora:mora>0});}else{setForm({alumno_id:"",fecha_pago:new Date().toISOString().split("T")[0],mes_correspondiente:MESES[new Date().getMonth()],monto_total:"",tipo_pago:"efectivo",notas:"",cobro_id:"",mora:0,cobrar_mora:false});}setModal("comprobante");};
+  const openComp=(cobro=null)=>{if(cobro){const dm=detalleMora(cobro, data.secciones, data.alumnos);const base=Number(cobro.saldo)>0?Number(cobro.saldo):Number(cobro.monto_total);setForm({alumno_id:cobro.alumno_id,cobro_id:cobro.id,fecha_pago:new Date().toISOString().split("T")[0],mes_correspondiente:cobro.mes_correspondiente,monto_total:String(base),tipo_pago:"efectivo",notas:"",mora:dm.acumulada,mora_un_mes:dm.unMes,mora_meses:dm.meses,...moraInicial(dm.acumulada)});}else{setForm({alumno_id:"",fecha_pago:new Date().toISOString().split("T")[0],mes_correspondiente:MESES[new Date().getMonth()],monto_total:"",tipo_pago:"efectivo",notas:"",cobro_id:"",mora:0,mora_un_mes:0,mora_meses:0,...moraInicial(0)});}setModal("comprobante");};
 
   const crearCobrosSeccion = async () => {
     if(!bulkSec){showToast("Selecciona una sección","error");return;}
@@ -1953,7 +1960,8 @@ function FacturasPage({data,loadData,showToast}){
     if(!form.alumno_id||!form.mes_correspondiente){showToast("Selecciona cobro","error");return;}
     try{
       const total=parseFloat(form.monto_total)||0;
-      const moraVal=(form.cobrar_mora && Number(form.mora)>0)?Number(form.mora):0;
+      const moraVal=Number(form.mora)>0?moraElegida(form,form.mora,form.mora_un_mes):0;
+      if(Number(form.mora)>0&&form.mora_opcion==="otro"&&!(moraVal>0)){showToast("Escribí cuánto pagó de mora, o elegí «No cobré mora»","error");return;}
       const num=`CP-${String((await ultimoNumeroFactura())+1).padStart(4,"0")}`;
       const cobroDe=form.cobro_id?data.facturas.find(f=>f.id===form.cobro_id):null;
       const anioComp=(cobroDe&&anioFactura(cobroDe))||new Date().getFullYear();
@@ -2114,7 +2122,7 @@ function FacturasPage({data,loadData,showToast}){
     {modal==="comprobante"&&<Modal title="✅ Confirmar pago" onClose={()=>setModal(null)} onSave={saveComp} wide><div style={{display:"grid",gridTemplateColumns:window.innerWidth>500?"1fr 1fr":"1fr",gap:16}}><div>
       {!form.cobro_id&&<div style={{marginBottom:12}}><label style={label}>Cobro pendiente *</label><select onChange={e=>{const c=pendCobros.find(c=>c.id===e.target.value);if(c)openComp(c);}} style={{...input,cursor:"pointer"}}><option value="">Seleccionar...</option>{pendCobros.map(c=>{const al=data.alumnos.find(a=>a.id===c.alumno_id);return<option key={c.id} value={c.id}>{c.numero_factura} — {al?.nombre} — {c.mes_correspondiente}</option>;})}</select></div>}
       {form.cobro_id&&(()=>{const cobro=data.facturas.find(f=>f.id===form.cobro_id);const al=data.alumnos.find(a=>a.id===form.alumno_id);const p=al?data.padres.find(pp=>pp.id===al.padre_id):null;const mora=cobro?calcMora(cobro, data.secciones, data.alumnos):0;return(<div style={{background:"#F0FDF4",borderRadius:8,padding:12,marginBottom:12,fontSize:12,border:"1px solid #BBF7D0"}}><div style={{fontWeight:700,color:"#166534",marginBottom:4}}>✓ {cobro?.numero_factura}</div><div><strong>Alumno:</strong> {al?.nombre} | <strong>Padre:</strong> {p?.nombre}</div><div><strong>Monto:</strong> L {Number(cobro?.monto_total).toLocaleString()}</div>{mora>0&&<div style={{color:"#DC2626",fontWeight:700}}>⚠️ Mora: L {mora}</div>}</div>);})()}
-    </div><div><div style={{marginBottom:12}}><label style={label}>Fecha de pago</label><input type="date" value={form.fecha_pago} onChange={e=>setForm({...form,fecha_pago:e.target.value})} style={input}/></div><Field label="Monto recibido (L)" value={form.monto_total} onChange={v=>setForm({...form,monto_total:v})} type="number"/>{Number(form.mora)>0&&<div onClick={()=>setForm({...form,cobrar_mora:!form.cobrar_mora})} style={{marginBottom:12,padding:"10px 12px",borderRadius:8,cursor:"pointer",border:form.cobrar_mora?"2px solid #DC2626":"1px solid #D1D5DB",background:form.cobrar_mora?"#FEF2F2":"#fff",display:"flex",alignItems:"center",gap:10}}><div style={{width:20,height:20,borderRadius:5,border:form.cobrar_mora?"none":"2px solid #D1D5DB",background:form.cobrar_mora?"#DC2626":"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>{form.cobrar_mora&&<Check size={14} color="#fff"/>}</div><div><div style={{fontSize:13,fontWeight:700,color:form.cobrar_mora?"#991B1B":"#475569"}}>⏰ Cobré la mora (L {Number(form.mora).toLocaleString()})</div><div style={{fontSize:11,color:"#94A3B8"}}>{form.cobrar_mora?`Aparece en el recibo y suma a ingresos · Total L ${((parseFloat(form.monto_total)||0)+Number(form.mora)).toLocaleString()}`:"Destildala si le perdonaste la mora"}</div></div></div>}<div style={{marginBottom:12}}><label style={label}>Tipo de pago</label><select value={form.tipo_pago} onChange={e=>setForm({...form,tipo_pago:e.target.value})} style={{...input,cursor:"pointer"}}>{TIPOS_PAGO.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select></div><Field label="Notas" value={form.notas} onChange={v=>setForm({...form,notas:v})} multiline/></div></div></Modal>}
+    </div><div><div style={{marginBottom:12}}><label style={label}>Fecha de pago</label><input type="date" value={form.fecha_pago} onChange={e=>setForm({...form,fecha_pago:e.target.value})} style={input}/></div><Field label="Monto recibido (L)" value={form.monto_total} onChange={v=>setForm({...form,monto_total:v})} type="number"/><ElegirMora form={form} setForm={setForm} acumulada={form.mora} unMes={form.mora_un_mes} meses={form.mora_meses} monto={parseFloat(form.monto_total)||0}/><div style={{marginBottom:12}}><label style={label}>Tipo de pago</label><select value={form.tipo_pago} onChange={e=>setForm({...form,tipo_pago:e.target.value})} style={{...input,cursor:"pointer"}}>{TIPOS_PAGO.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select></div><Field label="Notas" value={form.notas} onChange={v=>setForm({...form,notas:v})} multiline/></div></div></Modal>}
 
     {imgPreview&&<ImgPreviewModal img={imgPreview} onClose={()=>setImgPreview(null)}/>}
     {viewInv&&<InvoiceView invoice={viewInv} data={data} onClose={()=>setViewInv(null)} onImagen={mostrarImagen}/>}
@@ -2411,18 +2419,19 @@ function HistorialPage({data,loadData,showToast}){
 
   // Abrir modal para marcar un mes como pagado desde el historial
   const abrirPago=(mes,cobroExistente,anio)=>{
-    const mora=cobroExistente?calcMora(cobroExistente,data.secciones,data.alumnos):0;
-    setPagoForm({fecha_pago:new Date().toISOString().split("T")[0],tipo_pago:cobroExistente?.tipo_pago||"efectivo",mes_ingreso:MESES[new Date().getMonth()],cobrar_mora:mora>0});
-    setPagoModal({mes,cobroExistente,anio,mora});
+    const dm=cobroExistente?detalleMora(cobroExistente,data.secciones,data.alumnos):{acumulada:0,unMes:0,meses:0};
+    setPagoForm({fecha_pago:new Date().toISOString().split("T")[0],tipo_pago:cobroExistente?.tipo_pago||"efectivo",mes_ingreso:MESES[new Date().getMonth()],...moraInicial(dm.acumulada)});
+    setPagoModal({mes,cobroExistente,anio,mora:dm.acumulada,moraUnMes:dm.unMes,mesesAtraso:dm.meses});
   };
 
   // Marcar pagado: crea el cobro si no existe, y el comprobante, todo en un paso
   const marcarPagado=async()=>{
     if(!alumno){return;}
-    const {mes,cobroExistente,anio,mora}=pagoModal;
+    const {mes,cobroExistente,anio,mora,moraUnMes}=pagoModal;
     try{
       const monto=(Number(alumno.monto_personalizado)>0)?Number(alumno.monto_personalizado):Number(sec?.mensualidad)||0;
-      const moraVal=(pagoForm.cobrar_mora && Number(mora)>0)?Number(mora):0;
+      const moraVal=Number(mora)>0?moraElegida(pagoForm,mora,moraUnMes):0;
+      if(pagoForm.mora_opcion==="otro"&&!(moraVal>0)){showToast("Escribí cuánto pagó de mora, o elegí «No cobré mora»","error");return;}
       let n=await ultimoNumeroFactura();
       let cobroId;
       const nuevas=[];
@@ -2624,15 +2633,7 @@ function HistorialPage({data,loadData,showToast}){
         <div><label style={label}>Mes al que suma el ingreso</label><select value={pagoForm.mes_ingreso} onChange={e=>setPagoForm({...pagoForm,mes_ingreso:e.target.value})} style={{...input,cursor:"pointer",borderColor:"#059669"}}>{MESES.map(m=><option key={m} value={m}>{m}</option>)}</select><div style={{fontSize:10,color:"#059669",marginTop:2}}>En qué mes cuenta en tus reportes</div></div>
       </div>
       <div style={{marginTop:12}}><label style={label}>Tipo de pago</label><select value={pagoForm.tipo_pago} onChange={e=>setPagoForm({...pagoForm,tipo_pago:e.target.value})} style={{...input,cursor:"pointer"}}>{TIPOS_PAGO.map(t=><option key={t.value} value={t.value}>{t.label}</option>)}</select></div>
-      {Number(pagoModal.mora)>0&&<div onClick={()=>setPagoForm({...pagoForm,cobrar_mora:!pagoForm.cobrar_mora})} style={{marginTop:12,padding:"10px 12px",borderRadius:8,cursor:"pointer",border:pagoForm.cobrar_mora?"2px solid #DC2626":"1px solid #D1D5DB",background:pagoForm.cobrar_mora?"#FEF2F2":"#fff",display:"flex",alignItems:"center",gap:10}}>
-        <div style={{width:20,height:20,borderRadius:5,border:pagoForm.cobrar_mora?"none":"2px solid #D1D5DB",background:pagoForm.cobrar_mora?"#DC2626":"#fff",display:"flex",alignItems:"center",justifyContent:"center",flexShrink:0}}>
-          {pagoForm.cobrar_mora&&<Check size={14} color="#fff"/>}
-        </div>
-        <div>
-          <div style={{fontSize:13,fontWeight:700,color:pagoForm.cobrar_mora?"#991B1B":"#475569"}}>⏰ Cobré la mora por atraso (L {Number(pagoModal.mora).toLocaleString()})</div>
-          <div style={{fontSize:11,color:"#94A3B8"}}>{pagoForm.cobrar_mora?`El recibo mostrará la mora y se sumará a tus ingresos. Total: L ${(monto+Number(pagoModal.mora)).toLocaleString()}`:"Destildala si le perdonaste la mora a este alumno"}</div>
-        </div>
-      </div>}
+      <ElegirMora form={pagoForm} setForm={setPagoForm} acumulada={pagoModal.mora} unMes={pagoModal.moraUnMes} meses={pagoModal.mesesAtraso} monto={monto}/>
       <div style={{fontSize:11,color:"#94A3B8",marginTop:8}}>El "mes al que suma" empieza en el mes actual. Cambialo si querés que cuente en otro mes.</div>
     </Modal>}
 

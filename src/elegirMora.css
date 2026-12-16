@@ -1,0 +1,34 @@
+/* ════════════════════════════════════════════════════════════
+   Elegir cuánto se cobró de mora al registrar un pago
+   (Soft UI; el modo oscuro gris sale de las variables)
+   ════════════════════════════════════════════════════════════ */
+.em-caja {
+  margin-top: 12px; padding: 12px 14px; border-radius: 12px;
+  border: 2px solid rgba(220, 38, 38, .55); background: rgba(220, 38, 38, .06);
+  font-family: Inter, system-ui, sans-serif; color: var(--texto, #1F2937);
+}
+.em-titulo { font-size: 13px; font-weight: 700; color: #991B1B; margin-bottom: 8px; }
+.em-opciones { display: flex; flex-direction: column; gap: 6px; }
+.em-op {
+  display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 8px 10px; border-radius: 10px; cursor: pointer;
+  border: 1px solid var(--borde, #E2E8F0); background: var(--sup, #FFFFFF); font-size: 13px;
+  transition: border-color .15s, box-shadow .15s;
+}
+.em-op:hover { border-color: rgba(220, 38, 38, .5); }
+.em-op input { position: absolute; opacity: 0; pointer-events: none; }
+.em-op:focus-within { outline: 2px solid #DC2626; outline-offset: 1px; }
+.em-punto { width: 16px; height: 16px; border-radius: 50%; border: 2px solid #CBD5E1; flex-shrink: 0; box-sizing: border-box; }
+.em-op.activa { border-color: #DC2626; box-shadow: 0 2px 8px rgba(220, 38, 38, .15); }
+.em-op.activa .em-punto { border: 5px solid #DC2626; }
+.em-texto { flex: 1; font-weight: 600; }
+.em-monto { font-family: "IBM Plex Mono", ui-monospace, monospace; font-weight: 600; color: #B91C1C; white-space: nowrap; }
+.em-otro { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-weight: 700; }
+.em-otro input {
+  flex: 1; padding: 9px 12px; border-radius: 10px; font-size: 14px; font-family: "IBM Plex Mono", ui-monospace, monospace;
+  border: 2px solid #DC2626; background: var(--sup, #FFFFFF); color: var(--texto, #1F2937);
+}
+.em-total { margin-top: 8px; font-size: 12px; color: var(--suave, #64748B); }
+.em-total b { color: var(--texto, #1F2937); }
+html[data-fondo="oscuro"] .em-titulo { color: #F3A3A3; }
+html[data-fondo="oscuro"] .em-monto { color: #F3A3A3; }
+html[data-fondo="oscuro"] .em-op.activa .em-punto { border-color: #EF6B6B; }
