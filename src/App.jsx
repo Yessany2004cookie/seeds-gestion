@@ -887,7 +887,7 @@ export default function App() {
       {id:"graduacion",label:"Graduación",icon:Award,modulo:"graduacion"}]},
     {id:"finanzas_g",label:"Finanzas",icon:DollarSign,items:[
       {id:"alertas",label:"Alertas",icon:AlertCircle,modulo:"alertas"},{id:"finanzas",label:"Gastos, deudas y caja",icon:DollarSign},
-      {id:"ingresos",label:"Ingresos extra",icon:TrendingUp,modulo:"ingresos"},{id:"rentabilidad",label:"Rentabilidad de secciones",icon:BarChart3},{id:"cuentas",label:"Lo que nos deben y debemos",icon:Scale},{id:"reportes",label:"Reportes",icon:FileText}]},
+      {id:"ingresos",label:"Ingresos extra",icon:TrendingUp,modulo:"ingresos"},{id:"rentabilidad",label:"Rentabilidad de secciones",icon:BarChart3},{id:"cuentas",label:"Cuentas por cobrar y pagar",icon:Scale},{id:"reportes",label:"Reportes",icon:FileText}]},
     {id:"contab_g",label:"Contabilidad",icon:BookOpen,modulo:"contabilidad",items:[
       {id:"c_resultados",label:"Estado de resultados",icon:TrendingUp},{id:"c_balance",label:"Balance general",icon:BookOpen},
       {id:"c_flujo",label:"Flujo de efectivo",icon:DollarSign},{id:"c_diario",label:"Libro diario",icon:FileText},

@@ -1,6 +1,6 @@
 // ════════════════════════════════════════════════════════════
 //  CUENTAS POR COBRAR Y POR PAGAR (solo lectura)
-//  Finanzas → «Lo que nos deben y lo que debemos».
+//  Finanzas → «Cuentas por cobrar y pagar» (antes «Lo que nos deben y debemos»).
 //  · Padres: mensualidades sin pagar, mes por mes y acumulado, con el
 //    mismo criterio de los cierres de mes (deudoresDelMes = cobranzaDelMes
 //    de Contabilidad). Un padre se cuenta una sola vez en el total aunque
@@ -158,9 +158,9 @@ export function reporteCuentas(p, e, sede, hoy = new Date()) {
       intro: `Al ${fecha}. Los padres le deben a la escuela ${L0(p.total)} (${p.deudores} padres), contando desde septiembre 2026. La escuela debe ${L0(e.totalVencido)} de meses que ya vencieron${e.enCurso.total ? ` y tiene ${L0(e.enCurso.total)} por pagar este mes (${e.enCurso.mes})` : ""}.`,
       columnas: [{ t: "Concepto" }, { t: "Monto", num: true, ancho: 120 }],
       filas: [
-        { tipo: "sec", c: ["Lo que nos deben"] },
+        { tipo: "sec", c: ["Cuentas por cobrar (lo que deben los padres)"] },
         { c: ["Mensualidades sin pagar desde septiembre 2026", p.total] },
-        { tipo: "sec", c: ["Lo que debemos (operatividad)"] },
+        { tipo: "sec", c: ["Cuentas por pagar (lo que debe la escuela)"] },
         { c: ["Cuentas por pagar registradas", e.totReg] },
         { c: ["Estimado sin registrar (meses vencidos)", e.totEst] },
         { tipo: "tot", c: ["Total que debe la escuela (vencido)", e.totalVencido], color: e.totalVencido ? ROJO : undefined },
@@ -204,6 +204,6 @@ export function reporteCuentas(p, e, sede, hoy = new Date()) {
       ],
       pie: "Estimado: renta de un mes ya vencido que no está registrada, con el monto de la última renta. Salarios y otros servicios de meses pasados solo cuentan si están registrados como cuenta por pagar. El mes en curso muestra los salarios y servicios que faltan pagar este mes. Al registrarlos en Gastos, deudas y caja dejan de ser estimados." },
   ];
-  return { titulo: "Lo que nos deben y lo que debemos", periodo: fecha, modulo: "Finanzas", hojas, sede };
+  return { titulo: "Cuentas por cobrar y pagar", periodo: fecha, modulo: "Finanzas", hojas, sede };
 }
 const L0 = (n) => `L ${Math.round(num(n)).toLocaleString("es-HN")}`;
