@@ -609,12 +609,63 @@ const generarImgGraduacion = (v, al, padre, sec, tipo) => {
   return cv.toDataURL('image/png');
 };
 
+// ── Mensaje cordial del ESTADO DE CUENTA ──
+// Cambia según la situación: si debe, un recordatorio amable; si está al día, un agradecimiento.
+const primerNombre = (n) => String(n||"").trim().split(/\s+/)[0] || "";
+const mensajeEstadoCuenta = (al, padre, totales) => {
+  const L = (n)=>`L ${Number(n).toLocaleString()}`;
+  const titulo = padre?.nombre ? `Estimado(a) ${padre.nombre}:` : "Estimada familia:";
+  const hijo = primerNombre(al?.nombre) || "su hijo(a)";
+  if (al?.beca === true)
+    return { titulo, parrafo: `Le compartimos el estado de cuenta de ${hijo}. Gracias por confiar en Seeds English School; es un gusto acompañar a su familia en este camino.` };
+  if ((Number(totales?.deuda)||0) > 0)
+    return { titulo, parrafo: `Gracias por confiar en Seeds English School para la formación de ${hijo}. A la fecha queda un saldo pendiente de ${L(totales.deuda)}. Le invitamos con todo respeto a ponerse al día; si necesita un arreglo de pago, con gusto le atendemos. ¡Es un gusto acompañar a su familia!` };
+  return { titulo, parrafo: `¡Muchas gracias por mantener al día las mensualidades de ${hijo}! Su puntualidad nos ayuda a seguir ofreciendo una educación de calidad. Es un gusto acompañar a su familia en este camino.` };
+};
+// Texto que acompaña la imagen en WhatsApp
+const mensajeEstadoCuentaWA = (al, padre, totales, rangoTxt) => {
+  const quien = padre?.nombre ? `estimado(a) ${padre.nombre}` : "estimada familia";
+  const hijo = primerNombre(al?.nombre);
+  const de = hijo ? ` de ${hijo}` : "";
+  const deuda = Number(totales?.deuda)||0, mora = Number(totales?.mora)||0;
+  let medio;
+  if (al?.beca === true) medio = `Le compartimos con gusto el estado de cuenta${de} (${rangoTxt}). ¡Gracias por confiar en nosotros!`;
+  else if (deuda > 0) medio = `Le compartimos con gusto el estado de cuenta${de} (${rangoTxt}). A la fecha queda un saldo pendiente de ${lempiras(deuda)}${mora>0?`, que incluye ${lempiras(mora)} de mora`:""}. Le invitamos con todo respeto a ponerse al día; si necesita un arreglo de pago, con gusto le atendemos por este medio. ¡Gracias por su confianza!`;
+  else medio = `Le compartimos con gusto el estado de cuenta${de} (${rangoTxt}). ¡Está al día con sus mensualidades! Muchas gracias por su puntualidad y por confiar en nosotros.`;
+  return `${saludoHora()}, ${quien}. ${medio} ${despedidaHora()}.\n\n${FIRMA_MENSAJE}`;
+};
+// Parte un texto en líneas que caben en el ancho dado (canvas)
+const partirLineas = (c, texto, ancho) => {
+  const out=[]; let lin="";
+  String(texto).split(/\s+/).forEach(p=>{ const t=lin?lin+" "+p:p; if(c.measureText(t).width>ancho && lin){ out.push(lin); lin=p; } else lin=t; });
+  if(lin) out.push(lin); return out;
+};
+// Recuadro cálido con el mensaje; devuelve su alto. Si dibujar=false solo mide.
+const cajaMensajeEC = (c, y, msg, dibujar=true) => {
+  const X=24, W=572, padX=18, F='Segoe UI,sans-serif';
+  c.font=`13px ${F}`; const lineas=partirLineas(c, msg.parrafo, W-padX*2-6);
+  const alto = 16+18+8+lineas.length*19+12;
+  if(!dibujar) return alto;
+  c.save();
+  c.fillStyle='#FFF7ED'; cajaRedonda(c,X,y,W,alto,10); c.fill();
+  c.fillStyle='#F97316'; cajaRedonda(c,X,y,5,alto,3); c.fill();
+  c.textAlign='left'; c.fillStyle='#9A3412'; c.font=`bold 14px ${F}`;
+  c.fillText(msg.titulo, X+padX, y+30);
+  c.fillStyle='#334155'; c.font=`13px ${F}`;
+  lineas.forEach((l,i)=>c.fillText(l, X+padX, y+16+18+8+14+i*19));
+  c.restore();
+  return alto;
+};
+
 // ── Imagen del ESTADO DE CUENTA anual (para WhatsApp) ──
 const generarImgEstadoCuenta = (alumno, padre, sec, anio, filas, totales) => {
   const L=(n)=>`L ${Number(n).toLocaleString()}`;
   const filaH = 30, headerH = 270, footerH = 150;
-  const H = headerH + filas.length*filaH + footerH;
-  const cv = document.createElement('canvas'); cv.width=620; cv.height=H;
+  const msg = mensajeEstadoCuenta(alumno, padre, totales);
+  const cv = document.createElement('canvas'); cv.width=620;
+  const msgH = cajaMensajeEC(cv.getContext('2d'), 0, msg, false) + 14;
+  const H = headerH + msgH + filas.length*filaH + footerH;
+  cv.height=H;
   const c = cv.getContext('2d');
   c.fillStyle='#fff'; c.fillRect(0,0,620,H);
   // Encabezado naranja mas alto
@@ -636,6 +687,7 @@ const generarImgEstadoCuenta = (alumno, padre, sec, anio, filas, totales) => {
   c.font='12px Segoe UI,sans-serif'; c.fillStyle='#475569';
   c.fillText(`Padre/Encargado: ${padre?.nombre||'-'}   -   Tel: ${padre?.telefono||'-'}`,24,y); y+=18;
   c.fillText(`Seccion: ${sec?.nombre||'-'}   -   Mensualidad: ${alumno.beca?'Becado':L(totales.mensual)}`,24,y); y+=22;
+  y += cajaMensajeEC(c, y, msg) + 14;
   c.fillStyle='#F1F5F9'; c.fillRect(24,y,572,28);
   c.fillStyle='#475569'; c.font='bold 12px Segoe UI,sans-serif';
   c.fillText('Mes',34,y+18);
@@ -687,8 +739,11 @@ const generarImgEstadoCuentaRango = (alumno, padre, sec, bloques, totalesGlobal,
   const filaH=30, bandaH=30, headRowH=28;
   const topH=224; const totH=90; const footH=52;
   const bloqueH=(b)=>bandaH+headRowH+b.filasData.length*filaH+10;
-  const H=topH+bloques.reduce((s,b)=>s+bloqueH(b),0)+totH+footH;
-  const cv=document.createElement('canvas'); cv.width=620; cv.height=H;
+  const msg=mensajeEstadoCuenta(alumno, padre, totalesGlobal);
+  const cv=document.createElement('canvas'); cv.width=620;
+  const msgH=cajaMensajeEC(cv.getContext('2d'),0,msg,false)+14;
+  const H=topH+msgH+bloques.reduce((s,b)=>s+bloqueH(b),0)+totH+footH;
+  cv.height=H;
   const c=cv.getContext('2d');
   c.fillStyle='#fff'; c.fillRect(0,0,620,H);
   c.fillStyle='#F97316'; c.fillRect(0,0,620,120);
@@ -705,7 +760,8 @@ const generarImgEstadoCuentaRango = (alumno, padre, sec, bloques, totalesGlobal,
   c.fillText(alumno.nombre||'-',24,y); y+=22;
   c.font='12px Segoe UI,sans-serif'; c.fillStyle='#475569';
   c.fillText(`Padre/Encargado: ${padre?.nombre||'-'}   -   Tel: ${padre?.telefono||'-'}`,24,y); y+=18;
-  c.fillText(`Seccion: ${sec?.nombre||'-'}   -   Mensualidad: ${alumno.beca?'Becado':L(totalesGlobal.mensual)}`,24,y); y+=26;
+  c.fillText(`Seccion: ${sec?.nombre||'-'}   -   Mensualidad: ${alumno.beca?'Becado':L(totalesGlobal.mensual)}`,24,y); y+=22;
+  y+=cajaMensajeEC(c,y,msg)+18;
   bloques.forEach(b=>{
     // Banda del año
     c.fillStyle='#FFEDD5'; cajaRedonda(c,24,y,572,bandaH-4,6); c.fill();
@@ -2269,7 +2325,8 @@ function HistorialPage({data,loadData,showToast}){
     const dataUrl = bloques.length===1
       ? generarImgEstadoCuenta(alumno,padre,sec,bloques[0].anio,bloques[0].filasData,bloques[0].totales)
       : generarImgEstadoCuentaRango(alumno,padre,sec,bloques,tg,rangoTxt);
-    setImgPreview({dataUrl,phone:padre?.telefono||"",destinatario:padre?.nombre||alumno?.nombre||"",numero:"Estado "+rangoTxt});
+    const texto=mensajeEstadoCuentaWA(alumno,padre,tg,rangoTxt);
+    setImgPreview({dataUrl,texto,phone:padre?.telefono||"",destinatario:padre?.nombre||alumno?.nombre||"",numero:"Estado "+rangoTxt});
   };
 
   const estadoCuentaPDF=()=>{
@@ -2336,6 +2393,7 @@ function HistorialPage({data,loadData,showToast}){
         <div><b>Padre/Encargado:</b> ${padre?.nombre||"—"} &nbsp;·&nbsp; <b>Tel:</b> ${padre?.telefono||"—"}</div>
         <div><b>Sección:</b> ${sec?.nombre||"—"} &nbsp;·&nbsp; <b>Mensualidad:</b> ${becado?"Becado":L(mensual)}</div>
       </div>
+      ${(()=>{const m=mensajeEstadoCuenta(alumno,padre,tg);return `<div style="background:#FFF7ED;border-left:5px solid #F97316;border-radius:8px;padding:12px 16px;margin-bottom:18px;font-size:13px;line-height:1.5;color:#334155"><div style="font-weight:700;color:#9A3412;margin-bottom:4px">${m.titulo}</div>${m.parrafo}</div>`;})()}
       ${cuerpo}
       <div class="tot">
         ${totalMora>0?`<div class="box" style="background:#FEF2F2;color:#991B1B"><div class="l">Mora por atraso${varios?` (${rangoTxt})`:""}</div><div class="v">${L(totalMora)}</div></div>`:""}
