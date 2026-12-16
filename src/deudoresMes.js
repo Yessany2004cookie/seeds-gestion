@@ -44,7 +44,8 @@ export function deudoresDelMes(data, mes, anio) {
     s.padres[padre] = (s.padres[padre] || 0) + debe;
     escuela[padre] = (escuela[padre] || 0) + debe;
   });
-  const resumir = (mapa) => { const v = Object.values(mapa); const d = v.filter((x) => x > 0.009); return { padres: v.length, deudores: d.length, alDia: v.length - d.length, monto: r2(d.reduce((a, b) => a + b, 0)) }; };
+  // porPadre: lo que debe cada padre (solo los que deben), para sumar varios meses sin contar dos veces al mismo padre
+  const resumir = (mapa) => { const v = Object.values(mapa); const d = v.filter((x) => x > 0.009); return { padres: v.length, deudores: d.length, alDia: v.length - d.length, monto: r2(d.reduce((a, b) => a + b, 0)), porPadre: Object.fromEntries(Object.entries(mapa).filter(([, x]) => x > 0.009)) }; };
   const secciones = Object.values(secs).map((s) => { const r = resumir(s.padres); return { id: s.id, nombre: s.nombre, ...r, pct: pct(r.deudores, r.padres), alumnos: s.alumnos, alumnosDeben: s.alumnosDeben }; })
     .sort((a, b) => (a.id === "") - (b.id === "") || b.pct - a.pct || a.nombre.localeCompare(b.nombre));
   const t = resumir(escuela);

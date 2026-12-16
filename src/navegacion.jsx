@@ -35,6 +35,7 @@ export const DESCRIPCIONES = {
   finanzas: "Registre gastos, pagos de planilla, deudas y cuentas por pagar, y revise la caja del mes.",
   ingresos: "Anote el dinero que entra fuera de las mensualidades: donaciones, alquileres, cursos y otros.",
   rentabilidad: "Cuánto ingresa, gasta y le queda a cada grupo (solo lectura), con análisis con IA y PDF.",
+  cuentas: "Cuánto deben los padres por mes, acumulado y por sección, y cuánto debe la escuela en salarios, renta y servicios.",
   reportes: "Reportes del mes listos para compartir en PDF o Excel: ingresos, gastos, ganancia y flujo.",
   c_resultados: "Cuánto ingresó, cuánto se gastó y la utilidad del período, como lo presenta un contador.",
   c_balance: "Lo que la escuela tiene, lo que debe y su patrimonio a una fecha.",

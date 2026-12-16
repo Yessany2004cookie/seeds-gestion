@@ -28,18 +28,18 @@ const anioAsignado = (fecha, mes, respaldo) => {
   if (ma <= 1 && mf >= 10) return y + 1;
   return y;
 };
-const gastoDe = (g, mes, anio) => mesGasto(g) === mes && (anioAsignado(g.fecha, mesGasto(g), g.anio_correspondiente) ?? anio) === anio;
+export const gastoDe = (g, mes, anio) => mesGasto(g) === mes && (anioAsignado(g.fecha, mesGasto(g), g.anio_correspondiente) ?? anio) === anio;
 // Cuentas por pagar del mes que todavía no se convirtieron en gasto (si ya se pagaron, el gasto ya cuenta)
 const cxpDe = (c, mes, anio) => c.mes_correspondiente === mes && (num(c.anio_correspondiente) || anio) === anio && !c.gasto_id;
 
 // ¿Qué servicio es? (renta, luz, internet, agua). Lo demás es «otro gasto».
-const SERVICIOS = [
+export const SERVICIOS = [
   { k: "renta", t: "Renta", es: (r) => r.tipo === "renta" || /renta|alquiler/i.test(r.descripcion || "") },
   { k: "luz", t: "Luz", es: (r) => /\bluz\b|energ/i.test(r.descripcion || "") },
   { k: "internet", t: "Internet", es: (r) => /internet|wifi|cable/i.test(r.descripcion || "") },
   { k: "agua", t: "Agua", es: (r) => /\bagua\b/i.test(r.descripcion || "") },
 ];
-const servicioDe = (r) => (r.tipo === "salario" ? null : SERVICIOS.find((s) => s.es(r))?.k || null);
+export const servicioDe = (r) => (r.tipo === "salario" ? null : SERVICIOS.find((s) => s.es(r))?.k || null);
 
 // Gastos fijos que la usuaria escribió en Alertas (si no, lo último registrado)
 // Gastos fijos que administración escribió en Alertas. Se guardan en la base de datos
