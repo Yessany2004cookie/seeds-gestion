@@ -11,10 +11,14 @@
 //                 Renta, luz e internet: el último pago registrado.
 //                 Agua, aseo y conserje: lo registrado en el último mes que tuvo ese gasto
 //                 (a veces se compra en varias partes en el mismo mes).
+//      Sueldos de oficina → Dirección, Marketing, Administración (montos que
+//                 administración escribe; ajustes_sistema clave "sueldos_oficina"),
+//                 en partes iguales entre los grupos.
 //  «Grupos existentes» = secciones activas con al menos un alumno activo.
 //  Solo lectura: no escribe nada en la base de datos.
 // ════════════════════════════════════════════════════════════
 import { useState } from "react";
+import { useAjuste } from "./ajustes";
 import { ChevronDown } from "lucide-react";
 import "./seccionDetalle.css";
 
@@ -61,13 +65,33 @@ export function mantenimientoMensual(data) {
 }
 
 // Cálculo para todas las secciones a la vez (los gastos compartidos dependen de cuántos grupos hay)
-export function detalleSecciones(data) {
+// Sueldos que no son de un grupo (oficina). Se guardan como texto JSON en ajustes_sistema.
+export const OFICINA_INICIAL = [
+  { t: "Dirección", m: 3000 },
+  { t: "Marketing", m: 3000 },
+  { t: "Administración", m: 2000 },
+];
+export function leerOficina(v) {
+  try {
+    const a = typeof v === "string" ? JSON.parse(v) : v;
+    if (Array.isArray(a)) return a.map((x) => ({ t: String(x.t || "").trim(), m: num(x.m) })).filter((x) => x.t || x.m);
+  } catch (e) { /* valor dañado: se usan los iniciales */ }
+  return OFICINA_INICIAL;
+}
+export function useOficina() {
+  const [v, set] = useAjuste("sueldos_oficina", JSON.stringify(OFICINA_INICIAL));
+  return [leerOficina(v), (lista) => set(JSON.stringify(lista))];
+}
+
+export function detalleSecciones(data, oficina = OFICINA_INICIAL) {
   const secs = (data.secciones || []).filter((s) => s.activa !== false);
   const activosDe = (sid) => (data.alumnos || []).filter((a) => a.seccion_id === sid && esActivo(a));
   const conAlumnos = secs.filter((s) => activosDe(s.id).length > 0);
   const nGrupos = conAlumnos.length;
   const mant = mantenimientoMensual(data).filter((x) => x.monto > 0);
   const servicios = mant.reduce((t, x) => t + x.monto, 0);
+  const ofi = (oficina || []).filter((x) => num(x.m) > 0);
+  const totalOficina = ofi.reduce((t, x) => t + num(x.m), 0);
   const disney = disneyMensual(data);
   const out = {};
   secs.forEach((s) => {
@@ -87,12 +111,15 @@ export function detalleSecciones(data) {
     const gMaestro = maestros.reduce((t, m) => t + m.monto, 0);
     const gDisney = cuenta ? disney / nGrupos : 0;
     const gServicios = cuenta ? servicios / nGrupos : 0;
-    const gasto = gMaestro + gDisney + gServicios;
+    const gOficina = cuenta ? totalOficina / nGrupos : 0;
+    const gasto = gMaestro + gDisney + gServicios + gOficina;
     out[s.id] = {
       alumnos: als.length, becas: becas.length, conDesc: conDesc.length, descuentos,
       rebajaBecas: becas.length * precio, rebajaDesc: conDesc.reduce((t, a) => t + (precio - num(a.monto_personalizado)), 0),
       ingreso, sinRebaja, maestros, gMaestro, gDisney, gServicios, gasto, queda: ingreso - gasto,
       nGrupos, disney, servicios, cuenta,
+      gOficina, totalOficina,
+      oficina: ofi.map((x, i) => ({ k: `o${i}`, t: x.t || "Otro sueldo", monto: num(x.m), grupo: cuenta ? num(x.m) / nGrupos : 0 })),
       mant: mant.map((x) => ({ ...x, grupo: cuenta ? x.monto / nGrupos : 0 })),
     };
   });
@@ -101,9 +128,9 @@ export function detalleSecciones(data) {
 
 export function FlechaDetalle({ abierto, onClick }) {
   return (
-    <button type="button" className={`sd-flecha${abierto ? " abierto" : ""}`} onClick={onClick} aria-expanded={abierto} title={abierto ? "Ocultar detalle" : "Ver detalle del grupo"}>
-      <span>{abierto ? "Ocultar detalle" : "Ver detalle"}</span>
-      <span className="sd-flecha-ic"><ChevronDown size={16} strokeWidth={2.6} /></span>
+    <button type="button" className={`sd-flecha${abierto ? " abierto" : ""}`} onClick={onClick} aria-expanded={abierto} title={abierto ? "Ocultar rentabilidad del grupo" : "Ver rentabilidad del grupo"}>
+      <span>Rentabilidad del grupo</span>
+      <span className="sd-flecha-ic"><ChevronDown size={14} strokeWidth={2.4} /></span>
     </button>
   );
 }
@@ -118,6 +145,7 @@ export function DetalleSeccion({ d, precio }) {
     { t: "Maestro", v: d.gMaestro, c: "#D9641E", s: d.maestros.length ? d.maestros.map((m) => `${m.nombre}${m.grupos > 1 ? ` (salario ÷ ${m.grupos} grupos)` : ""}`).join(" · ") : "Sin maestro asignado en Maestros" },
     { t: "Disney", v: d.gDisney, c: "#5B6CC2", s: d.cuenta ? `${L(d.disney)} al mes ÷ ${d.nGrupos} grupos` : "No se le carga: grupo sin alumnos" },
     { t: "Mantenimiento de la escuela", v: d.gServicios, c: "#2F8A8A", s: d.cuenta ? `Toda la escuela: ${L(d.servicios)} al mes ÷ ${d.nGrupos} grupos` : "No se le carga: grupo sin alumnos", desglose: d.cuenta ? d.mant : null },
+    { t: "Sueldos de oficina", v: d.gOficina, c: "#8A5A9E", s: d.cuenta ? `Toda la escuela: ${L(d.totalOficina)} al mes ÷ ${d.nGrupos} grupos` : "No se le carga: grupo sin alumnos", desglose: d.cuenta && d.oficina.length ? d.oficina : null },
   ];
   const pierde = d.queda < 0;
   return (
@@ -187,7 +215,7 @@ export function DetalleSeccion({ d, precio }) {
           <span className="sd-cifra"><b>{L(Math.abs(d.queda))}</b> {d.ingreso > 0 && <span className="sd-pct">{pct(Math.abs(d.queda), d.ingreso)}</span>}</span>
         </div>
       </div>
-      <div className="sd-nota">Cuenta lo que pagan los alumnos activos hoy. Disney y el mantenimiento se reparten igual entre los {d.nGrupos} grupos que tienen alumnos.</div>
+      <div className="sd-nota">Cuenta lo que pagan los alumnos activos hoy. Disney, el mantenimiento y los sueldos de oficina se reparten igual entre los {d.nGrupos} grupos que tienen alumnos.</div>
     </div>
   );
 }
@@ -196,4 +224,51 @@ export function DetalleSeccion({ d, precio }) {
 export function useAbiertas() {
   const [abiertas, setAbiertas] = useState({});
   return [abiertas, (id) => setAbiertas((a) => ({ ...a, [id]: !a[id] }))];
+}
+
+// Barra para ver y cambiar los sueldos de oficina (arriba de las tarjetas)
+export function SueldosOficina({ lista, guardar }) {
+  const [editando, setEditando] = useState(null);
+  const total = lista.reduce((t, x) => t + num(x.m), 0);
+  if (!editando) return (
+    <div className="sd-ofi">
+      <div className="sd-ofi-txt">
+        <span className="sd-ofi-tit">Sueldos de oficina que se reparten entre los grupos:</span>{" "}
+        {lista.map((x, i) => <span key={i} className="sd-ofi-it">{x.t} <b className="sd-cifra">{L(x.m)}</b></span>)}
+        <span className="sd-ofi-it">Total <b className="sd-cifra">{L(total)}</b> al mes</span>
+      </div>
+      <button type="button" className="sd-ofi-btn" onClick={() => setEditando(lista.map((x) => ({ ...x })))}>Cambiar</button>
+    </div>
+  );
+  const cambia = (i, k, v) => setEditando(editando.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
+  return (
+    <div className="sd-ofi sd-ofi-ed">
+      <div className="sd-ofi-tit">Sueldos de oficina (al mes)</div>
+      {editando.map((x, i) => (
+        <div key={i} className="sd-ofi-fila">
+          <input value={x.t} onChange={(e) => cambia(i, "t", e.target.value)} placeholder="Puesto" aria-label="Puesto" />
+          <input type="number" min="0" value={x.m} onChange={(e) => cambia(i, "m", e.target.value)} aria-label="Monto" className="sd-cifra" />
+          <button type="button" className="sd-ofi-quitar" onClick={() => setEditando(editando.filter((_, j) => j !== i))} title="Quitar">×</button>
+        </div>
+      ))}
+      <div className="sd-ofi-acc">
+        <button type="button" className="sd-ofi-btn sec" onClick={() => setEditando([...editando, { t: "", m: 0 }])}>+ Agregar puesto</button>
+        <span style={{ flex: 1 }} />
+        <button type="button" className="sd-ofi-btn sec" onClick={() => setEditando(null)}>Cancelar</button>
+        <button type="button" className="sd-ofi-btn" onClick={() => { guardar(editando.map((x) => ({ t: String(x.t || "").trim(), m: num(x.m) })).filter((x) => x.t || x.m)); setEditando(null); }}>Guardar</button>
+      </div>
+    </div>
+  );
+}
+
+// Nombres de los maestros de una sección (para la parte de arriba de la tarjeta)
+export function maestrosDe(data, sid) {
+  return (data.maestros || []).filter((m) => Array.isArray(m.secciones_ids) && m.secciones_ids.includes(sid)).map((m) => String(m.nombre || "").trim()).filter(Boolean);
+}
+export function MaestrosTarjeta({ nombres }) {
+  return (
+    <p className="sd-maestros">
+      <span>{nombres.length > 1 ? "Maestros:" : "Maestro:"}</span> {nombres.length ? nombres.join(", ") : <i>Sin maestro asignado</i>}
+    </p>
+  );
 }
