@@ -27,6 +27,7 @@ import "./marketing.css";
 import "./inicioSoft.css";
 import "./navegacion.css";
 import "./paginaWeb.css";
+import { usePestana } from "./recordar.js";
 
 export const URL_PAGINA_WEB = "https://seeds-english-school.vercel.app/";
 const HOST_PUBLICO = "seeds-english-school.vercel.app";
@@ -502,7 +503,7 @@ export function PaginaWeb({ showToast }) {
   const [ruta, setRuta] = useState("/");
   const [modo, setModo] = useState("editar");
   const [ancho, setAncho] = useState("pc");
-  const [pest, setPest] = useState("secciones");
+  const [pest, setPest] = usePestana("pagina_web", "secciones");
   const [dev, setDev] = useState(false);
   const [sel, setSel] = useState(null);
   const [secSel, setSecSel] = useState(null);

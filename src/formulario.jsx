@@ -10,6 +10,7 @@ import { useState, useEffect, useCallback, useRef } from "react";
 import { supabase } from "./supabaseClient";
 import { card, input, btn, btnO, label } from "./estilo";
 import { Send, Plus, Trash2, Save, ChevronUp, ChevronDown, Copy, Eye, Inbox, Pencil, ArrowLeft, Mail, MailOpen, Check, Printer, X, Info, CheckCircle2 } from "lucide-react";
+import { usePestana } from "./recordar.js";
 
 const NAR = "#EA580C";
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -319,7 +320,7 @@ export function FormularioClase({ datos, maestroId, avisar }) {
 //  ADMINISTRACIÓN: bandeja + editor
 // ════════════════════════════════════════════════════════════
 export function AdminChecklist({ data, showToast, setError }) {
-  const [tab, setTab] = useState("bandeja");
+  const [tab, setTab] = usePestana("checklist", "bandeja");
   const [noLeidos, setNoLeidos] = useState(0);
   const t = (a) => ({ ...btnO, background: a ? "#FFF7ED" : "#fff", color: a ? NAR : "#64748B", borderColor: a ? "#FDBA74" : "#D1D5DB", fontWeight: a ? 700 : 400 });
   return (<div>

@@ -28,6 +28,7 @@ import { Avisos, Bienvenida, useMarketingDatos, nuevosSinBienvenida, DIAS_ENCUES
 import "./resumenMes.css";
 import "./desercion.css";
 import "./marketing.css";
+import { paginaGuardada, usePestana } from "./recordar.js";
 
 // ── Preguntas que se pueden usar en la encuesta de satisfacción ──
 // tipo: estrellas (1 a 5) · nps (0 a 10) · opcion (una de varias) · abierta (texto)
@@ -114,7 +115,7 @@ export const PAGINAS_MARKETING = [
 // Panel de Marketing. Administración lo ve con pestañas arriba; la cuenta de
 // Marketing lo ve con el menú lateral (tab y onTab vienen de MarketingApp).
 export function MarketingPanel({ data, showToast, estado, tab: tabExt, onTab }) {
-  const [tabInt, setTabInt] = useState("novedades");
+  const [tabInt, setTabInt] = usePestana("marketing", "novedades", ["novedades", ...PAGINAS_MARKETING.map((p) => p.id)]);
   const propio = useMarketingEstado(data);
   const { encuestas, md, cuentas, recargar } = estado || propio;
   const tab = tabExt || tabInt;
@@ -428,12 +429,12 @@ export function MarketingApp({ session, perfil }) {
   const [vistaDocente, setVistaDocente] = useState(() => !!perfil?.maestro_id && qrPendiente()); // escaneó el QR: directo al portal docente
   const [toast, setToast] = useState(null);
   const [menu, setMenu] = useState(false);
-  const [page, setPageRaw] = useState("avisos");
+  const [page, setPageRaw] = useState(() => paginaGuardada("seedsMk", "avisos")); // al recargar sigue en la misma pantalla
   const escritorio = typeof window !== "undefined" && window.innerWidth > 768;
   // Historial: botón "atrás" del teléfono vuelve a la página anterior
   const setPage = useCallback((p) => { setPageRaw((act) => { if (p !== act) history.pushState({ seedsMk: p }, ""); return p; }); }, []);
   useEffect(() => {
-    if (!history.state?.seedsMk) history.replaceState({ seedsMk: "avisos" }, "");
+    if (!history.state?.seedsMk) history.replaceState({ ...history.state, seedsMk: "avisos" }, "");
     const volver = (e) => setPageRaw(e.state?.seedsMk || "avisos");
     window.addEventListener("popstate", volver); return () => window.removeEventListener("popstate", volver);
   }, []);

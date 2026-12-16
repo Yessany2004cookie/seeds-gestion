@@ -32,6 +32,7 @@ import "./alertasFinanzas.css";
 import "./inicioSoft.css";
 import "./rrhh.css";
 import "./marketingInforme.css";
+import { usePestana } from "./recordar.js";
 
 // ── Reglas ──
 export const RESPUESTAS_RIESGO = ["No", "Aún no sé"]; // posible desertor
@@ -591,7 +592,7 @@ const PESTANAS = [
 
 export function InformeEncuestas({ data, showToast }) {
   const s = useInforme(data);
-  const [pest, setPest] = useState("resumen");
+  const [pest, setPest] = usePestana("informe_encuestas", "resumen");
   const [detalle, setDetalle] = useState(false);
   const [verResp, setVerResp] = useState(false); // ventana con lo que contestó cada familia
   const camp = (s.campanas || []).find((c) => c.id === s.sel);
