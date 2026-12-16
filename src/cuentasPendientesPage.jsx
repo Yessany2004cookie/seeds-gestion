@@ -90,7 +90,7 @@ export function CuentasPendientesPage({ data, showToast, sucursalActiva }) {
       </>}
     </Panel>
 
-    <Panel titulo="Lo que debe la escuela (operatividad)" sub="salarios, renta y servicios pendientes">
+    <Panel titulo="Lo que debe la escuela (operatividad)" sub="renta, servicios y cuentas por pagar pendientes">
       <div className="af-tabla-caja"><table>
         <thead><tr><th>Concepto</th><th>Tipo</th><th>Mes</th><th className="der">Monto</th></tr></thead>
         <tbody>
@@ -116,7 +116,7 @@ export function CuentasPendientesPage({ data, showToast, sucursalActiva }) {
         </tbody>
         {e.enCurso.items.length > 0 && <tfoot><tr><td colSpan={2}>Total del mes en curso</td><td className="der"><Cifra v={e.enCurso.total} /></td></tr></tfoot>}
       </table></div>
-      <p className="af-nota"><b>Falta registrar</b> es un cálculo: salario de cada maestro que no se ha pagado ni dejado como cuenta por pagar (desde noviembre 2026), y renta, luz, internet o agua sin registrar ese mes, con el monto del último registro. Cuando se registran en <b>Gastos, deudas y caja</b> pasan a «registradas» o salen de la lista al pagarse.</p>
+      <p className="af-nota"><b>Falta registrar</b> es un cálculo: la renta de un mes ya vencido (desde noviembre 2026) que no tiene gasto ni cuenta por pagar, con el monto de la última renta. Salarios y otros servicios de meses pasados solo cuentan si están registrados como cuenta por pagar. Cuando se registran en <b>Gastos, deudas y caja</b> pasan a «registradas» o salen de la lista al pagarse.</p>
     </Panel>
   </div>);
 }

@@ -10,11 +10,13 @@
 //    Es solo para mostrar: no corrige datos de meses anteriores.
 //  · Escuela (operatividad):
 //      1) Cuentas por pagar registradas y sin pagar (tabla cuentas_por_pagar).
-//      2) Estimado sin registrar, desde noviembre 2026: salario de cada
-//         maestro que no se ha pagado ni dejado como cuenta por pagar, y
-//         servicios (renta, luz, internet, agua) sin gasto ni cuenta por
-//         pagar ese mes (monto = el último registrado de ese servicio).
-//      3) El mes en curso va aparte: todavía no vence.
+//      2) Estimado sin registrar, desde noviembre 2026: solo la RENTA de un
+//         mes vencido sin gasto ni cuenta por pagar (monto = la última
+//         renta registrada). La usuaria aclaró (16-dic-2026) que la escuela
+//         solo debe rentas: salarios, luz, internet y agua de meses pasados
+//         no se estiman; solo cuentan si están registrados.
+//      3) El mes en curso va aparte: todavía no vence (aquí sí van los
+//         salarios del mes que aún no se pagan).
 //  Las secciones en pausa no generan cobro ni salario (pausaReglas.js).
 //  No escribe nada en la base de datos ni cambia el flujo de cobros.
 // ════════════════════════════════════════════════════════════
@@ -116,10 +118,10 @@ export function deudaEscuela(data, hoy = new Date()) {
     const gMes = gastos.filter((g) => gastoDe(g, mes, anio));
     const cMes = cxpTodas.filter((c) => c.mes_correspondiente === mes && (num(c.anio_correspondiente) || anio) === anio);
     const items = [];
-    // Salarios: maestro con grupo (en esta sucursal) o que cobró salario el mes anterior
+    // Salarios (solo el mes en curso): maestro con grupo (en esta sucursal) o que cobró salario el mes anterior
     const pausadas = new Set((data.secciones || []).filter((s) => pausadaEnMes(s, data.secciones_pausas, anio, mesIdx)).map((s) => s.id));
     const pagadoAntes = new Set(gastos.filter((g) => g.tipo === "salario" && g.maestro_id && gastoDe(g, prevM, prevA)).map((g) => g.maestro_id));
-    (data.maestros || []).filter((m) => num(m.salario) > 0).forEach((m) => {
+    if (k === kHoy) (data.maestros || []).filter((m) => num(m.salario) > 0).forEach((m) => {
       const ids = (Array.isArray(m.secciones_ids) ? m.secciones_ids : []).filter((id) => secPorId[id]);
       if (!ids.length && !pagadoAntes.has(m.id)) return;
       const salario = ids.length ? num(m.salario) * (ids.filter((id) => !pausadas.has(id)).length / ids.length) : num(m.salario);
@@ -131,6 +133,8 @@ export function deudaEscuela(data, hoy = new Date()) {
     // Servicios que la escuela usa y no tienen gasto ni cuenta por pagar ese mes
     const regsMes = [...gMes, ...cMes];
     SERVICIOS.forEach((s) => {
+      // Meses vencidos: solo la renta (se paga con un mes de atraso). Luz, internet y agua solo en el mes en curso.
+      if (k !== kHoy && s.k !== "renta") return;
       if (!usaServicio(s.k) || regsMes.some((x) => servicioDe(x) === s.k)) return;
       const monto = ultimoServicio(s.k, k);
       if (monto > 0) items.push({ concepto: `${s.t} de ${mes}`, tipo: s.k === "renta" ? "Renta" : "Servicio", monto, nota: "sin gasto ni cuenta por pagar; monto del último registro" });
@@ -198,7 +202,7 @@ export function reporteCuentas(p, e, sede, hoy = new Date()) {
         ...(e.enCurso.items.length ? e.enCurso.items.map((x) => ({ c: [`${x.concepto} (${x.nota})`, x.tipo, e.enCurso.mes, x.monto] })) : [{ c: ["Nada pendiente", "", "", 0] }]),
         { tipo: "tot", c: ["Por pagar este mes", "", "", e.enCurso.total] },
       ],
-      pie: "Estimado: salario de cada maestro que todavía no se ha pagado ni registrado como cuenta por pagar, y servicios (renta, luz, internet, agua) sin registrar ese mes, con el monto del último registro. Al registrarlos en Gastos, deudas y caja dejan de ser estimados." },
+      pie: "Estimado: renta de un mes ya vencido que no está registrada, con el monto de la última renta. Salarios y otros servicios de meses pasados solo cuentan si están registrados como cuenta por pagar. El mes en curso muestra los salarios y servicios que faltan pagar este mes. Al registrarlos en Gastos, deudas y caja dejan de ser estimados." },
   ];
   return { titulo: "Lo que nos deben y lo que debemos", periodo: fecha, modulo: "Finanzas", hojas, sede };
 }
