@@ -78,28 +78,30 @@ function Casilla({ estado, onClick, etiqueta, disabled }) {
   );
 }
 
-// Árbol de módulos → pantallas con casillas
-function ArbolPermisos({ grupos, marcados, onCambiar }) {
-  const [abiertos, setAbiertos] = useState({});
+// Checklist de módulos → pestañas. Cada módulo se marca completo o se abre
+// (flecha) para marcar pestaña por pestaña. Empiezan abiertos.
+function ArbolPermisos({ grupos, marcados, onCambiar, bloqueado }) {
+  const [cerrados, setCerrados] = useState({});
   const set = new Set(marcados);
   const cambiar = (claves, poner) => {
+    if (bloqueado) return;
     const n = new Set(marcados);
     claves.forEach((c) => (poner ? n.add(c) : n.delete(c)));
     onCambiar([...n]);
   };
   return (
-    <div className="cf-arbol">
+    <div className={"cf-arbol" + (bloqueado ? " bloqueado" : "")}>
       {grupos.map((g) => {
         const claves = g.items.map((it) => clavePermiso(g.id, it.id));
         const n = claves.filter((c) => set.has(c)).length;
         const estado = n === 0 ? "no" : n === claves.length ? "si" : "mitad";
-        const abierto = !!abiertos[g.id];
+        const abierto = !cerrados[g.id];
         const GIcon = g.icon;
         return (
           <div key={g.id} className={"cf-mod" + (abierto ? " abierto" : "") + (n ? " con" : "")}>
             <div className="cf-mod-fila">
-              <Casilla estado={estado} etiqueta={"Todo " + (g.label || "Inicio")} onClick={() => cambiar(claves, estado !== "si")} />
-              <button type="button" className="cf-mod-nombre" onClick={() => setAbiertos({ ...abiertos, [g.id]: !abierto })} aria-expanded={abierto}>
+              <Casilla estado={estado} disabled={bloqueado} etiqueta={"Todo " + (g.label || "Inicio")} onClick={() => cambiar(claves, estado !== "si")} />
+              <button type="button" className="cf-mod-nombre" onClick={() => setCerrados({ ...cerrados, [g.id]: abierto })} aria-expanded={abierto}>
                 {GIcon && <GIcon size={15} className="cf-mod-icono" />}
                 <span className="cf-mod-txt">{g.label || "Inicio"}</span>
                 <span className="cf-mod-cuenta">{n} de {claves.length}</span>
@@ -113,7 +115,7 @@ function ArbolPermisos({ grupos, marcados, onCambiar }) {
                   const on = set.has(c);
                   return (
                     <label key={it.id} className={"cf-pant" + (on ? " on" : "")}>
-                      <Casilla estado={on ? "si" : "no"} etiqueta={it.label} onClick={() => cambiar([c], !on)} />
+                      <Casilla estado={on ? "si" : "no"} disabled={bloqueado} etiqueta={it.label} onClick={() => cambiar([c], !on)} />
                       <span onClick={() => cambiar([c], !on)}>{it.label}</span>
                     </label>
                   );
@@ -140,65 +142,85 @@ function resumenPermisos(permisos, grupos) {
   return `${mods.length} ${mods.length === 1 ? "módulo" : "módulos"} · ${pant} ${pant === 1 ? "pantalla" : "pantallas"}`;
 }
 
-// ── Editor de una cuenta ──
+// Lo que se marca por defecto según el acceso que ya tiene la cuenta
+const clavesDe = (grupos, modulo) => grupos.filter((g) => !modulo || clavePermiso(g.id, "x").startsWith(modulo + ".")).flatMap((g) => g.items.map((it) => clavePermiso(g.id, it.id)));
+const mismaLista = (a, b) => [...a].sort().join() === [...b].sort().join();
+
+// ── Editor de una cuenta: la checklist es lo principal ──
+// - "Acceso completo" encendido → administración completa (todo marcado).
+// - Si no, lo marcado es lo que verá (Acceso por permisos).
+// - Un maestro sin nada marcado queda solo con su portal docente.
+// - Marketing (Nayeli) y Recursos humanos conservan su espacio propio
+//   mientras lo marcado sea exactamente lo de su área.
 function EditorUsuario({ u, grupos, esYo, onGuardado, showToast }) {
-  const [tipo, setTipo] = useState(u.rol || "");
-  const [marcados, setMarcados] = useState(u.permisos || []);
+  const todas = clavesDe(grupos);
+  const inicial = u.rol === "personal" ? (u.permisos || []) : u.rol === "marketing" ? clavesDe(grupos, "marketing") : u.rol === "rrhh" ? clavesDe(grupos, "rrhh") : u.rol === "admin" ? todas : [];
+  const [completo, setCompleto] = useState(u.rol === "admin");
+  const [marcados, setMarcados] = useState(inicial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const cambio = tipo !== (u.rol || "") || (tipo === "personal" && [...marcados].sort().join() !== [...(u.permisos || [])].sort().join());
-  const todas = grupos.flatMap((g) => g.items.map((it) => clavePermiso(g.id, it.id)));
 
   if (esYo) return (
-    <div className="cf-nota"><Lock size={15} /><span>Es su propia cuenta. Para que nadie se quite el acceso por error, sus permisos solo los puede cambiar otra persona con administración completa.</span></div>
+    <div className="cf-nota"><Lock size={15} /><span>Es su propia cuenta y tiene acceso completo. Para que nadie se quite el acceso por error, sus permisos solo los puede cambiar otra persona con administración completa.</span></div>
   );
+
+  // Qué tipo de acceso resulta de lo marcado
+  const destino = () => {
+    if (completo) return "admin";
+    if (!marcados.length) return u.maestro_id ? (u.rol === "marketing" || u.rol === "rrhh" ? u.rol : "docente") : null;
+    if (u.rol === "marketing" && mismaLista(marcados, clavesDe(grupos, "marketing"))) return "marketing";
+    if (u.rol === "rrhh" && mismaLista(marcados, clavesDe(grupos, "rrhh"))) return "rrhh";
+    return "personal";
+  };
+  const rolNuevo = destino();
+  const cambio = completo !== (u.rol === "admin") || (!completo && !mismaLista(marcados, inicial));
+  const nPant = completo ? todas.length : marcados.length;
 
   const guardar = async () => {
     setError("");
-    if (!tipo) { setError("Elija un tipo de acceso."); return; }
-    if (tipo === "admin" && u.rol !== "admin" && !confirm(`${nombreDe(u)} podrá ver y cambiar todo, incluidos los permisos de los demás. ¿Continuar?`)) return;
-    if (u.rol === "admin" && tipo !== "admin" && !confirm(`${nombreDe(u)} dejará de tener administración completa. ¿Continuar?`)) return;
+    if (!rolNuevo) { setError("Marque al menos una pestaña o encienda «Acceso completo»."); return; }
+    if (rolNuevo === "admin" && u.rol !== "admin" && !confirm(`${nombreDe(u)} podrá ver y cambiar todo, incluidos los permisos de los demás. ¿Continuar?`)) return;
+    if (u.rol === "admin" && rolNuevo !== "admin" && !confirm(`${nombreDe(u)} dejará de tener acceso completo y solo verá lo marcado. ¿Continuar?`)) return;
     setBusy(true);
-    const { error: e } = await supabase.rpc("permisos_guardar", { p_user: u.user_id, p_rol: tipo, p_permisos: tipo === "personal" ? marcados : null });
+    const { error: e } = await supabase.rpc("permisos_guardar", { p_user: u.user_id, p_rol: rolNuevo, p_permisos: rolNuevo === "personal" ? marcados : null });
     setBusy(false);
     if (e) { setError(e.message?.includes("permisos_guardar") ? "Falta activar los permisos en la base de datos (supabase/permisos_usuarios.sql)." : e.message); return; }
-    showToast(`Acceso de ${nombreDe(u)} guardado`);
+    showToast(`Permisos de ${nombreDe(u)} guardados`);
     onGuardado();
   };
 
+  const aviso = completo ? "Verá y cambiará todo, incluida Configuración y los permisos de los demás."
+    : !marcados.length ? (u.maestro_id ? (u.rol === "marketing" ? "Sin pestañas marcadas: sigue entrando a su espacio de Marketing." : u.rol === "rrhh" ? "Sin pestañas marcadas: sigue con su tablero de Recursos humanos (solo ver)." : "Sin pestañas marcadas: solo entra a su portal docente.") : "Marque las pestañas que esta persona puede ver.")
+    : rolNuevo === "marketing" ? "Sigue entrando a su espacio de Marketing con todas sus pestañas."
+    : rolNuevo === "rrhh" ? "Sigue con su tablero de Recursos humanos (solo ver)."
+    : `Verá solo lo marcado: ${nPant} ${nPant === 1 ? "pestaña" : "pestañas"}.${u.maestro_id ? " Como también es maestro, conserva su portal docente." : ""}`;
+
   return (
     <div className="cf-editor">
-      <div className="cf-campo">
-        <label className="cf-etiqueta" htmlFor={"tipo-" + u.user_id}>Tipo de acceso</label>
-        <div className="cf-select">
-          <select id={"tipo-" + u.user_id} value={tipo} onChange={(e) => setTipo(e.target.value)}>
-            {!u.rol && <option value="">Sin acceso (elija uno)</option>}
-            {TIPOS.map((t) => <option key={t.id} value={t.id} disabled={t.maestro && !u.maestro_id}>{t.nombre}{t.maestro && !u.maestro_id ? " (necesita un maestro)" : ""}</option>)}
-          </select>
-          <ChevronDown size={16} aria-hidden />
+      <div className="cf-arbol-cabeza">
+        <div>
+          <div className="cf-etiqueta">Módulos y pestañas que puede ver</div>
+          <p className="cf-ayuda">Marque un módulo completo o solo las pestañas que necesita.</p>
         </div>
-        {tipoDe(tipo) && <p className="cf-ayuda">{tipoDe(tipo).texto}</p>}
+        <div className="cf-acciones-mini">
+          <button type="button" className="cf-btn-texto" disabled={completo} onClick={() => setMarcados(todas)}>Marcar todo</button>
+          <button type="button" className="cf-btn-texto" disabled={completo} onClick={() => setMarcados([])}>Quitar todo</button>
+        </div>
       </div>
 
-      {tipo === "personal" && <>
-        <div className="cf-arbol-cabeza">
-          <div>
-            <div className="cf-etiqueta">Módulos y pantallas que puede ver</div>
-            <p className="cf-ayuda">Marque un módulo completo o ábralo con la flecha para elegir pantalla por pantalla.</p>
-          </div>
-          <div className="cf-acciones-mini">
-            <button type="button" className="cf-btn-texto" onClick={() => setMarcados(todas)}>Marcar todo</button>
-            <button type="button" className="cf-btn-texto" onClick={() => setMarcados([])}>Quitar todo</button>
-          </div>
-        </div>
-        <ArbolPermisos grupos={grupos} marcados={marcados} onCambiar={setMarcados} />
-        <div className="cf-nota suave"><Info size={15} /><span>Configuración (usuarios, sucursales, módulos y respaldos) queda solo para administración completa.{u.maestro_id ? " Como también es maestro, conserva su portal docente." : ""}</span></div>
-      </>}
+      <label className={"cf-completo" + (completo ? " on" : "")}>
+        <button type="button" role="switch" aria-checked={completo} onClick={() => setCompleto(!completo)} className="cf-switch"><span /></button>
+        <span><strong>Acceso completo (administración)</strong><span className="cf-ayuda" style={{ display: "block", margin: "2px 0 0" }}>Ve todo, incluida Configuración. Apáguelo para elegir con la lista.</span></span>
+      </label>
+
+      <ArbolPermisos grupos={grupos} marcados={completo ? todas : marcados} onCambiar={setMarcados} bloqueado={completo} />
+
+      <div className={"cf-nota" + (rolNuevo ? " suave" : " alerta")}><Info size={15} /><span>{aviso}{!completo && " Configuración queda solo para administración completa."}</span></div>
 
       {error && <div className="cf-error" role="alert">{error}</div>}
       <div className="cf-pie">
-        <button type="button" style={btnO} className="cf-secundario" disabled={!cambio || busy} onClick={() => { setTipo(u.rol || ""); setMarcados(u.permisos || []); setError(""); }}><RotateCcw size={14} />Deshacer cambios</button>
-        <button type="button" style={{ ...btn(), opacity: !cambio || busy ? 0.6 : 1 }} disabled={!cambio || busy} onClick={guardar}><Check size={15} />{busy ? "Guardando…" : "Guardar cambios"}</button>
+        <button type="button" style={btnO} className="cf-secundario" disabled={!cambio || busy} onClick={() => { setCompleto(u.rol === "admin"); setMarcados(inicial); setError(""); }}><RotateCcw size={14} />Deshacer cambios</button>
+        <button type="button" style={{ ...btn(), opacity: !cambio || busy ? 0.6 : 1 }} disabled={!cambio || busy} onClick={guardar}><Check size={15} />{busy ? "Guardando…" : "Guardar permisos"}</button>
       </div>
     </div>
   );
@@ -227,7 +249,7 @@ export function UsuariosPermisosPage({ grupos, session, showToast, demo }) {
 
   return (
     <div className="cf-pagina">
-      <CabeceraConfig titulo="Usuarios y permisos" texto="Elija qué puede ver cada persona. Con «Acceso por permisos» marca los módulos y las pantallas de cada módulo; la base de datos no le deja ver ni cambiar nada más." />
+      <CabeceraConfig titulo="Usuarios y permisos" texto="Toque una persona y marque en la lista qué módulos y qué pestañas de cada módulo puede ver. La base de datos no le deja ver ni cambiar nada más." />
 
       <div className="cf-resumen">
         {[["admin", "Administración completa"], ["personal", "Acceso por permisos"], ["docente", "Portal docente"], ["sin", "Sin acceso"]].map(([k, t]) => (
@@ -282,7 +304,7 @@ export function UsuariosPermisosPage({ grupos, session, showToast, demo }) {
         <ol className="cf-pasos">
           <li><strong>Si es maestro:</strong> en Escuela y alumnado → Maestros → <em>Dar acceso</em>. Se crea su cuenta con portal docente y luego aquí puede cambiarle el tipo de acceso.</li>
           <li><strong>Si no es maestro</strong> (por ejemplo secretaría): en supabase.com → su proyecto → Authentication → Users → <em>Add user</em>, con su correo y una contraseña.</li>
-          <li>La cuenta aparece en esta lista como <strong>Sin acceso</strong>. Ábrala, elija <strong>Acceso por permisos</strong>, marque lo que puede ver y guarde.</li>
+          <li>La cuenta aparece en esta lista como <strong>Sin acceso</strong>. Ábrala, marque en la lista lo que puede ver y guarde.</li>
         </ol>
       </Desplegable>
       <Desplegable icono={ShieldCheck} titulo="Cómo se protege la información" texto="Qué pasa cuando una persona no tiene un módulo.">
