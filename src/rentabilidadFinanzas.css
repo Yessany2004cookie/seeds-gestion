@@ -19,3 +19,70 @@
 .rf .rf-queda { margin-left: auto; font-size: 12.5px; color: var(--af-suave); }
 .rf .rf-queda b { font-family: var(--letra-cifra, "IBM Plex Mono", monospace); color: var(--af-verde); }
 .rf .rf-queda.rf-mal b { color: var(--af-rojo); }
+
+/* ── Estilo formal (16-dic-2026: la usuaria pidió menos color y más formal) ──
+   Como los reportes financieros: IBM Plex Sans en textos, IBM Plex Mono en
+   cifras, azul marino y grises; rojo solo para lo que pierde y ámbar para
+   poco margen. Todo bajo .rf: Secciones (Configuración) no cambia. */
+.rf { --rf-gris: #5B6576; --rf-gris-2: #8A94A3; --rf-gris-3: #B7BEC8; font-family: "IBM Plex Sans", Arial, sans-serif; }
+html[data-fondo="oscuro"] .rf { --rf-gris: #AEB6C1; --rf-gris-2: #8A94A3; --rf-gris-3: #5E6670; }
+.rf h3, .rf .af-h, .rf .af-kpi-t, .rf .af-sub, .rf .ia-pocas, .rf .ia-lista, .rf .ia-bien ul, .rf .af-aviso,
+.rf .sd-panel, .rf .sd-maestros, .rf .sd-flecha, .rf .sd-g-cab, .rf .rh-barra-etq { font-family: "IBM Plex Sans", Arial, sans-serif !important; }
+.rf .af-kpi-v, .rf .rh-barra-val, .rf .rf-queda b, .rf .rf-dato b { font-family: "IBM Plex Mono", Consolas, monospace !important; }
+
+/* Cifras de arriba: sin franjas de color, cifra en azul marino */
+.rf .af-kpi { border-radius: 4px; }
+.rf .af-kpi::before { display: none; }
+.rf .af-kpi-v { color: var(--af-azul); font-weight: 600; font-size: 22px; }
+.rf .af-kpi.rf-k-mal .af-kpi-v { color: var(--af-rojo); }
+.rf .af-aviso > svg { color: var(--af-suave); }
+
+/* Análisis con IA: borde y botón azul marino en vez de naranja */
+.rf .ia-resumen { border-left: 3px solid var(--af-azul); }
+.rf .af-h svg, .rf .rf-ideas .af-h svg { color: var(--af-suave); }
+.rf .af-h.verde { color: var(--af-azul); }
+.rf .dm-btn.nar { background: var(--af-azul); border-color: var(--af-azul); color: var(--af-sup); border-radius: 4px; box-shadow: none; }
+.rf .ia-lista li { border-left: 3px solid var(--rf-gris-3); border-radius: 4px; }
+.rf .ia-lista li.ia-n-rojo { border-left-color: var(--af-rojo); }
+.rf .ia-pocas { font-size: 14.5px; }
+.rf .af-est { background: transparent !important; padding: 0; border-radius: 0; text-transform: uppercase; letter-spacing: .5px; font-size: 11px; }
+.rf .af-panel, .rf .af-aviso { border-radius: 4px; }
+
+/* Gráfica: gris para los que van bien */
+.rf .rh-barra.rh-bien { background: var(--rf-gris-3); }
+.rf .rh-barra.rh-parcial { background: #C9A56A; }
+.rf .rh-barra.rh-mal { background: var(--af-rojo); }
+.rf .rh-barra-pista { height: 10px; }
+
+/* Tarjetas de los grupos */
+.rf .rf-tarjeta { border-radius: 4px !important; }
+.rf .rf-tarjeta h3 { color: var(--af-azul) !important; font-weight: 600 !important; }
+.rf .rf-estado { padding: 0; background: transparent !important; border-radius: 0; text-transform: uppercase; letter-spacing: .5px; font-size: 10.5px; }
+.rf .rf-estado::before { width: 6px; height: 6px; }
+.rf .rf-estado.rf-bien { color: var(--rf-gris); }
+.rf .rf-dato { font-size: 12px; color: var(--af-suave); }
+.rf .rf-dato b { color: var(--af-texto); font-weight: 500; }
+.rf .rf-queda b { color: var(--af-azul); }
+.rf .sd-ofi { border-radius: 4px; }
+
+/* Detalle desplegado: barras y marcas en grises */
+.rf .sd-flecha { border-color: var(--af-borde); color: var(--af-texto); border-radius: 4px; }
+.rf .sd-flecha:hover { background: var(--af-sup-2); border-color: var(--rf-gris-2); }
+.rf .sd-flecha-ic { border-color: var(--rf-gris-3); color: var(--af-suave); animation: none; }
+html[data-fondo="oscuro"] .rf .sd-flecha { color: var(--af-texto); }
+.rf .sd-k { border-radius: 4px; box-shadow: none; border: 1px solid var(--af-borde); background: transparent; }
+.rf .sd-k::before { display: none; }
+.rf .sd-ingreso { background: var(--af-sup-2); border-radius: 4px; border: 1px solid var(--af-borde); }
+.rf .sd-ing-v { color: var(--af-azul); font-weight: 600; }
+.rf .sd-g-t i { background: var(--rf-gris-2) !important; border-radius: 1px; }
+.rf .sd-barra > span { background: var(--rf-gris-2) !important; }
+.rf .sd-mant { border-left-color: var(--af-borde); }
+.rf .sd-desc, .rf .sd-queda { border-radius: 4px; }
+.rf .sd-queda.verde { background: var(--af-sup-2); color: var(--af-azul); border: 1px solid var(--af-borde); }
+.rf .sd-maestros i { color: var(--af-suave); font-style: italic; }
+.rf .sd-ofi { border-left: 3px solid var(--af-azul) !important; box-shadow: none; }
+.rf .sd-ofi-tit { font-family: "IBM Plex Sans", Arial, sans-serif; }
+.rf .sp-franja { background: var(--af-sup-2) !important; border: 1px solid var(--af-borde) !important; border-left: 3px solid var(--rf-gris-2) !important; border-radius: 4px !important; }
+.rf .sp-franja-tit { color: var(--af-azul) !important; font-family: "IBM Plex Sans", Arial, sans-serif; text-transform: uppercase; letter-spacing: .4px; font-size: 11.5px; }
+html[data-fondo="oscuro"] .rf .dm-btn.nar, html .rf .dm-btn.nar { background: var(--af-azul) !important; border-color: var(--af-azul) !important; color: var(--af-sup) !important; }
+html[data-fondo="oscuro"] .rf .dm-btn.nar { color: #1F2226 !important; }

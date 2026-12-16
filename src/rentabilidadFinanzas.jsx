@@ -17,11 +17,13 @@
 //  La IA está en api/analisis-rentabilidad.js; recibe los maestros como M1,
 //  M2… y la pantalla pone el nombre. El último análisis queda guardado por
 //  sucursal (tabla rentabilidad_ia, supabase/rentabilidad_ia.sql).
+//  Estilo formal (16-dic, pedido de la usuaria): menos color, IBM Plex,
+//  azul marino y grises; ver rentabilidadFinanzas.css.
 // ════════════════════════════════════════════════════════════
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { supabase } from "./supabaseClient";
-import { Sparkles, Lock, ThumbsUp, Lightbulb, Users, DollarSign } from "lucide-react";
-import { card, badge } from "./estilo";
+import { Sparkles, Lock, ThumbsUp, Lightbulb } from "lucide-react";
+import { card } from "./estilo";
 import { BarraDescargas } from "./documentoFormal";
 import { FranjaPausa, pausadaHoy } from "./seccionPausa";
 import { detalleSecciones, maestrosDe, MaestrosTarjeta, useOficina, useAbiertas, FlechaDetalle, DetalleSeccion } from "./seccionDetalle";
@@ -268,7 +270,7 @@ export function RentabilidadPage({ data, showToast, sucursalActiva }) {
   const [ia, setIa] = useAnalisis(sucursalActiva);
   const sede = (data.sucursales || []).find((s) => s.id === sucursalActiva)?.nombre || "";
   const totalOficina = oficina.reduce((t, x) => t + num(x.m), 0);
-  const Kpi = ({ t, v, s, c }) => <div className="af-kpi" style={{ "--af-c": c }}><div className="af-kpi-t">{t}</div><div className="af-kpi-v">{v}</div>{s && <div className="af-kpi-s">{s}</div>}</div>;
+  const Kpi = ({ t, v, s, mal }) => <div className={"af-kpi" + (mal ? " rf-k-mal" : "")}><div className="af-kpi-t">{t}</div><div className="af-kpi-v">{v}</div>{s && <div className="af-kpi-s">{s}</div>}</div>;
   return (<div className="rf af">
     <div className="af">
       <div className="af-aviso rf-aviso">
@@ -278,10 +280,10 @@ export function RentabilidadPage({ data, showToast, sucursalActiva }) {
         <BarraDescargas reporte={() => reporte(r, ia, sede)} showToast={showToast} sede={sede} compacto soloPdf />
       </div>
       <div className="af-kpis">
-        <Kpi t="Grupos activos" v={r.activos.length} s={`${r.tot.alumnos} alumnos${r.pausadas.length ? ` · ${r.pausadas.length} en pausa` : ""}`} c="#2563EB" />
-        <Kpi t="Ingreso al mes" v={L(r.tot.ingreso)} s="lo que pagan los alumnos activos" c="#D9641E" />
-        <Kpi t="Gastos al mes" v={L(r.tot.gasto)} s={`${pctTxt(r.tot.gasto, r.tot.ingreso)} del ingreso`} c="#5B6576" />
-        <Kpi t={r.tot.queda < 0 ? "Le falta a la sucursal" : "Le queda a la sucursal"} v={L(Math.abs(r.tot.queda))} s={`${r.pierden.length} ${r.pierden.length === 1 ? "grupo pierde" : "grupos pierden"} · ${r.poco.length} con poco margen`} c={r.tot.queda < 0 ? "#A33A3A" : "#2F6B4F"} />
+        <Kpi t="Grupos activos" v={r.activos.length} s={`${r.tot.alumnos} alumnos${r.pausadas.length ? ` · ${r.pausadas.length} en pausa` : ""}`} />
+        <Kpi t="Ingreso al mes" v={L(r.tot.ingreso)} s="lo que pagan los alumnos activos" />
+        <Kpi t="Gastos al mes" v={L(r.tot.gasto)} s={`${pctTxt(r.tot.gasto, r.tot.ingreso)} del ingreso`} />
+        <Kpi t={r.tot.queda < 0 ? "Le falta a la sucursal" : "Le queda a la sucursal"} v={L(Math.abs(r.tot.queda))} s={`${r.pierden.length} ${r.pierden.length === 1 ? "grupo pierde" : "grupos pierden"} · ${r.poco.length} con poco margen`} mal={r.tot.queda < 0} />
       </div>
     </div>
 
@@ -300,7 +302,7 @@ export function RentabilidadPage({ data, showToast, sucursalActiva }) {
       {r.grupos.map(({ s, d, estado }) => {
         const enPausa = pausadaHoy(s);
         const [tono, txt] = ESTADO[estado];
-        return (<div key={s.id} style={card} className={enPausa ? "sp-tarjeta-pausa" : undefined}>
+        return (<div key={s.id} style={card} className={"rf-tarjeta" + (enPausa ? " sp-tarjeta-pausa" : "")}>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "start", gap: 8 }}>
             <div className={enPausa ? "sp-apagado" : undefined}>
               <h3 style={{ fontSize: 15, fontWeight: 700, color: "#1E293B", margin: 0 }}>{s.nombre}</h3>
@@ -310,8 +312,7 @@ export function RentabilidadPage({ data, showToast, sucursalActiva }) {
             {!enPausa && <span className={"rf-estado rf-" + tono}>{txt}</span>}
           </div>
           <div style={{ marginTop: 12, display: "flex", gap: 12, flexWrap: "wrap", alignItems: "center" }}>
-            <span style={{ ...badge("#2563EB"), display: "flex", alignItems: "center", gap: 4 }}><Users size={12} />{d?.alumnos || 0}</span>
-            <span style={{ ...badge("#059669"), display: "flex", alignItems: "center", gap: 4 }}><DollarSign size={12} />L {(Number(s.mensualidad) || 0).toLocaleString()}</span>
+            <span className="rf-dato"><b>{d?.alumnos || 0}</b> {d?.alumnos === 1 ? "alumno" : "alumnos"} · <b>{L(s.mensualidad)}</b> al mes</span>
             {!enPausa && <span className={"rf-queda" + (d.queda < 0 ? " rf-mal" : "")}>{d.queda < 0 ? "Pierde" : "Queda"} <b>{L(Math.abs(d.queda))}</b></span>}
           </div>
           <FranjaPausa seccion={s} />
