@@ -1,4 +1,4 @@
-/* Finanzas → Lo que nos deben y lo que debemos. Usa .af (Alertas) y el
+/* Finanzas → Cuentas por cobrar y pagar. Usa .af (Alertas) y el
    estilo formal de .rf (Rentabilidad): IBM Plex, azul marino y grises;
    rojo solo para lo que se debe. */
 .cp .cp-cifra { font-family: "IBM Plex Mono", Consolas, monospace; font-variant-numeric: tabular-nums; white-space: nowrap; }
