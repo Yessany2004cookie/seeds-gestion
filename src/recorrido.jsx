@@ -16,6 +16,9 @@ import { btn, btnO, vidrio } from "./estilo";
 //  lleva el botón "Ver" (opcional).
 // ════════════════════════════════════════════════════════════
 export const NOVEDADES = [
+  // ── Publicado el 26-dic-2026 ──
+  { id: "2026-12-26-insignias", rol: "admin", fecha: "2026-12-26", titulo: "Insignia de año completado", ir: "insignias",
+    texto: "En Cobros → Insignia de año completado salen los alumnos que terminaron el año sin deber. Con un clic se arma un mini video con confeti y el nombre del niño para mandarlo al padre por WhatsApp." },
   // ── Publicado el 16-dic-2026 ──
   { id: "2026-12-16-cuentas", rol: "admin", fecha: "2026-12-16", titulo: "Cuentas por cobrar y pagar", ir: "cuentas",
     texto: "En Finanzas → Cuentas por cobrar y pagar vea cuánto deben los padres cada mes, el acumulado desde septiembre y por sección, y cuánto debe la escuela en salarios, renta y servicios. Se descarga en Excel y PDF." },

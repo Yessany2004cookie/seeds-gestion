@@ -1,0 +1,157 @@
+// ════════════════════════════════════════════════════════════
+// COBROS → INSIGNIA DE AÑO COMPLETADO
+//
+// Lista a quienes terminaron el año sin deber y arma, con un clic, el mini
+// video de felicitación para mandarlo al padre por WhatsApp. No toca los
+// cobros ni los pagos: solo los lee. No guarda nada en la base de datos; qué
+// se envió queda anotado en este navegador.
+// ════════════════════════════════════════════════════════════
+import { useEffect, useMemo, useRef, useState } from "react";
+import { Award, Download, Send, Phone, Volume2, VolumeX, X } from "lucide-react";
+import { useMarca } from "./marca";
+import { estadoDelAnio, mensajeInsignia, nivelDe, soloNombres, PRIMER_ANIO } from "./insigniaReglas";
+import { crearImagenInsignia, crearVideoInsignia, puedeCrearVideo } from "./insigniaVideo";
+import { linkWhatsApp } from "./desercion";
+import "./resumenMes.css";
+import "./desercion.css";
+import "./marketing.css";
+import "./insignias.css";
+
+const LUGAR = "Jesús de Otoro, Intibucá";
+const GUARDADO = "seeds_insignias_enviadas";
+const leerEnviadas = () => { try { return JSON.parse(localStorage.getItem(GUARDADO)) || {}; } catch { return {}; } };
+const esTelefono = () => window.matchMedia("(pointer: coarse)").matches;
+const bajar = (url, nombre) => { const a = document.createElement("a"); a.href = url; a.download = nombre; a.click(); };
+
+export function InsigniasPage({ data, showToast, abrirWhatsApp }) {
+  const hoy = new Date();
+  // En enero y febrero todavía se están mandando las del año que terminó
+  const [anio, setAnio] = useState(Math.max(PRIMER_ANIO, hoy.getMonth() < 2 ? hoy.getFullYear() - 1 : hoy.getFullYear()));
+  const [abierto, setAbierto] = useState(null);
+  const [enviadas, setEnviadas] = useState(leerEnviadas);
+  const { listos, soloDiciembre, becados } = useMemo(() => estadoDelAnio(data, anio), [data, anio]);
+  const anios = []; for (let y = hoy.getFullYear(); y >= PRIMER_ANIO; y--) anios.push(y);
+  const clave = (id) => `${anio}:${id}`;
+  const marcar = (id) => { const n = { ...leerEnviadas(), [clave(id)]: new Date().toISOString() }; try { localStorage.setItem(GUARDADO, JSON.stringify(n)); } catch { /* sin espacio */ } setEnviadas(n); };
+
+  return (
+    <div className="mk">
+      <div className="rm dm">
+        <div className="rm-cab">
+          <div><div className="rm-eti">Insignia de año completado</div><div className="rm-tit">{listos.length} {listos.length === 1 ? "alumno terminó" : "alumnos terminaron"} el {anio} sin deber</div></div>
+          <select value={anio} onChange={(e) => setAnio(Number(e.target.value))} aria-label="Año">{anios.map((y) => <option key={y}>{y}</option>)}</select>
+        </div>
+        <div className="rm-cuerpo">
+          <p className="dm-nota" style={{ marginTop: 0, marginBottom: 12 }}>Toque <b>Crear y enviar</b> para armar el mini video con el nombre del alumno y mandarlo al padre por WhatsApp. Un alumno aparece aquí cuando diciembre está pagado y no debe ningún mes del año.</p>
+          <div className="dm-tabla-env">
+            <table className="dm-tabla ins-tabla" data-tarjetas="no">
+              <thead><tr><th>Alumno</th><th>Padre / encargado</th><th>Insignia</th><th></th></tr></thead>
+              <tbody>
+                {listos.map((f) => { const en = enviadas[clave(f.alumno.id)]; return (
+                  <tr key={f.alumno.id}>
+                    <td><b>{f.alumno.nombre}</b><div className="dm-sub">{f.seccion || "Sin sección"}</div></td>
+                    <td>{f.padre?.nombre || "—"}<div className="dm-sub">{f.padre?.telefono || "Sin teléfono"}</div></td>
+                    <td>{en ? <span className="mk-ok">Enviada {new Date(en).toLocaleDateString("es-HN", { day: "numeric", month: "short" })}</span> : <span className="dm-pend">Por enviar</span>}</td>
+                    <td className="mk-acc"><button className={"dm-btn chico " + (en ? "sec" : "nar")} onClick={() => setAbierto(f)}><Award size={14} />{en ? "Enviar otra vez" : "Crear y enviar"}</button></td>
+                  </tr>
+                ); })}
+                {!listos.length && <tr><td colSpan={4} className="dm-sub">Todavía nadie tiene el {anio} completo. Aparecerán al confirmar el pago de diciembre.</td></tr>}
+              </tbody>
+            </table>
+          </div>
+          {soloDiciembre.length > 0 && <details className="ins-falta">
+            <summary>A {soloDiciembre.length} {soloDiciembre.length === 1 ? "alumno solo le falta" : "alumnos solo les falta"} diciembre</summary>
+            <ul>{soloDiciembre.map((f) => <li key={f.alumno.id}><b>{f.alumno.nombre}</b> <span>{f.seccion || "Sin sección"} · {f.sinCobro ? "aún sin cobro de diciembre" : "diciembre pendiente de pago"}</span></li>)}</ul>
+          </details>}
+          {becados > 0 && <p className="dm-nota">{becados === 1 ? "Hay 1 alumno becado que no aparece" : `Hay ${becados} alumnos becados que no aparecen`} porque la beca no lleva mensualidad.</p>}
+        </div>
+      </div>
+      {abierto && <VentanaInsignia key={abierto.alumno.id} fila={abierto} anio={anio} showToast={showToast} abrirWhatsApp={abrirWhatsApp} onEnviada={() => marcar(abierto.alumno.id)} onCerrar={() => setAbierto(null)} />}
+    </div>
+  );
+}
+
+function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCerrar }) {
+  const marca = useMarca();
+  const escuela = "Seeds English School";
+  const nivelSec = nivelDe(fila.seccion);
+  const [nombre, setNombre] = useState(soloNombres(fila.alumno.nombre));
+  const [completo, setCompleto] = useState(false);
+  const [doce, setDoce] = useState(fila.pagados >= 12);
+  const [avance, setAvance] = useState(0);
+  const [listo, setListo] = useState(null);  // { archivo, url, video }
+  const [fallo, setFallo] = useState(false);
+  const [intento, setIntento] = useState(0);
+  const [sonido, setSonido] = useState(false);
+  const [paso, setPaso] = useState(false);   // ya se abrió el chat en computadora
+  const turno = useRef(0);
+  const nivel = completo ? nivelSec : "";
+  const limpio = nombre.trim();
+  const logoSrc = marca.logoSrc;
+  const texto = mensajeInsignia({ padre: fila.padre?.nombre, nombre: limpio, anio, doce, nivel, escuela });
+  const tel = fila.padre?.telefono;
+
+  // El video se arma solo al abrir y otra vez si cambia un dato (espera a que deje de escribir)
+  useEffect(() => {
+    const mio = ++turno.current; const cancelado = () => turno.current !== mio;
+    setListo(null); setFallo(false); setAvance(0); setPaso(false);
+    if (!limpio) return () => { turno.current++; };
+    const datos = { nombre: limpio, anio, doce, nivel, escuela, lugar: LUGAR };
+    const espera = setTimeout(async () => {
+      try {
+        let blob = null;
+        const video = await puedeCrearVideo();
+        if (video) blob = await crearVideoInsignia(datos, { logoSrc, cancelado, avance: (a) => !cancelado() && setAvance(a) });
+        else if (!cancelado()) blob = await crearImagenInsignia(datos, logoSrc);
+        if (cancelado() || !blob) return;
+        const archivo = new File([blob], `Insignia ${anio} - ${limpio}.${video ? "mp4" : "png"}`, { type: blob.type });
+        setListo({ archivo, url: URL.createObjectURL(blob), video });
+      } catch (e) { console.error(e); if (!cancelado()) setFallo(true); }
+    }, 600);
+    return () => { clearTimeout(espera); turno.current++; };
+  }, [limpio, anio, doce, nivel, logoSrc, intento]);
+  useEffect(() => () => { if (listo) URL.revokeObjectURL(listo.url); }, [listo]);
+  useEffect(() => { const f = (e) => e.key === "Escape" && onCerrar(); window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [onCerrar]);
+
+  const comparte = listo && navigator.canShare && navigator.canShare({ files: [listo.archivo] });
+  const compartir = async () => {
+    try { await navigator.share({ files: [listo.archivo], text: texto }); onEnviada(); }
+    catch (e) { if (e?.name !== "AbortError") showToast("No se pudo compartir. Descárguelo y adjúntelo en WhatsApp.", "error"); }
+  };
+  const chat = () => { bajar(listo.url, listo.archivo.name); abrirWhatsApp(tel, texto); setPaso(true); onEnviada(); };
+  const enTelefono = esTelefono();
+  const cosa = listo && !listo.video ? "imagen" : "video";
+
+  return (
+    <div className="dm-velo" onClick={onCerrar}>
+      <div className="dm-ventana ins-ventana" role="dialog" aria-modal="true" aria-label="Insignia de año completado" onClick={(e) => e.stopPropagation()}>
+        <div className="dm-v-cab"><h3>Insignia de {fila.alumno.nombre}</h3><button onClick={onCerrar} aria-label="Cerrar"><X size={18} /></button></div>
+        <div className="ins-cols">
+          <div className="ins-vista">
+            {listo ? (listo.video ? <><video src={listo.url} playsInline autoPlay muted={!sonido} loop /><button className="ins-sonido" onClick={() => setSonido(!sonido)}>{sonido ? <Volume2 size={15} /> : <VolumeX size={15} />}{sonido ? "Quitar música" : "Oír música"}</button></> : <img src={listo.url} alt={`Insignia de ${limpio}`} />)
+              : fallo ? <div className="ins-carga"><p>No se pudo crear el video en este navegador.</p><button className="dm-btn sec chico" onClick={() => setIntento((n) => n + 1)}>Intentar otra vez</button></div>
+                : <div className="ins-carga"><Award size={34} /><p>{limpio ? "Armando el video…" : "Escriba el nombre"}</p><div className="ins-barra"><i style={{ width: `${Math.round(avance * 100)}%` }} /></div></div>}
+          </div>
+          <div className="ins-datos">
+            <label className="mk-lab" htmlFor="ins-nombre">Nombre que sale en el video</label>
+            <input id="ins-nombre" className="ins-campo" value={nombre} maxLength={32} onChange={(e) => setNombre(e.target.value)} />
+            <label className={"mk-item" + (completo ? " sel" : "")}><input type="checkbox" checked={completo} disabled={!nivelSec} onChange={() => setCompleto(!completo)} /><span>Completó el nivel{nivelSec && <b> {nivelSec}</b>}<em>Márquelo solo si ya terminó el nivel. Sin marcar, felicita por el año de inglés.</em></span></label>
+            <label className={"mk-item" + (doce ? " sel" : "")}><input type="checkbox" checked={doce} onChange={() => setDoce(!doce)} /><span>Pagó las 12 mensualidades (enero a diciembre)<em>{fila.pagados >= 12 ? "Los 12 pagos están en el sistema." : `En el sistema hay ${fila.pagados} pagos del ${anio}. Sin marcar, dice «todas sus mensualidades».`}</em></span></label>
+            <div className="mk-lab">Mensaje para {fila.padre?.nombre || "el padre"}</div>
+            <div className="dm-msg ins-msg">{texto}</div>
+            {listo && !listo.video && <div className="rm-frase ambar ins-aviso">Este navegador no puede crear videos, por eso salió como imagen. Con Chrome o Edge actualizado sale el video.</div>}
+            {paso && <div className="rm-frase verde ins-aviso">El {cosa} quedó en Descargas y el chat ya está abierto. Arrástrelo al chat (o use el clip) y dele Enviar.</div>}
+            {!tel && !enTelefono && <div className="rm-frase ambar ins-aviso">Este padre no tiene teléfono guardado. Descargue el {cosa} y envíelo usted.</div>}
+            <div className="dm-acciones">
+              {enTelefono && (!listo || comparte)
+                ? <button className="dm-btn wa" disabled={!listo} onClick={compartir}><Send size={15} />Enviar por WhatsApp</button>
+                : tel && <button className="dm-btn wa" disabled={!listo} onClick={chat}><Phone size={15} />Descargar y abrir chat</button>}
+              <button className="dm-btn sec" disabled={!listo} onClick={() => bajar(listo.url, listo.archivo.name)}><Download size={15} />Descargar</button>
+            </div>
+            <p className="dm-nota">{enTelefono ? "Al tocar Enviar, elija WhatsApp y luego el contacto del padre." : <>WhatsApp no deja adjuntar solo desde la computadora: hay que arrastrar el {cosa} al chat. Desde el teléfono se adjunta solo.{paso && tel && <> ¿No se abrió? <a href={linkWhatsApp(tel, texto)} target="_blank" rel="noreferrer">Abrir WhatsApp Web</a></>}</>}</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

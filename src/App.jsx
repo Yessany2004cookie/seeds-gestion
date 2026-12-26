@@ -23,6 +23,7 @@ import { useRecorrido, Recorrido, BotonAyuda, PASOS_ADMIN } from "./recorrido";
 import { SelectorFondo } from "./fondo";
 import { useModulos, ModulosPanel } from "./modulos";
 import { RespaldosAutomaticos } from "./respaldosAuto";
+import { InsigniasPage } from "./insignias";
 import { MarketingApp, MarketingPanel, PAGINAS_MARKETING } from "./marketing";
 import { RrhhApp, RecursosHumanosPanel, PAGINAS_RRHH } from "./rrhh";
 import { AvisoNovedadesInicio } from "./marketingNovedades";
@@ -948,7 +949,7 @@ export default function App() {
     {id:"cobros",label:"Cobros",icon:FileText,items:[
       {id:"facturas",label:"Facturas y pagos",icon:FileText},{id:"historial",label:"Historial",icon:Calendar},
       {id:"recordatorios",label:"Recordatorios",icon:Bell,modulo:"recordatorios"},{id:"materiales",label:"Materiales",icon:CreditCard,modulo:"materiales"},
-      {id:"graduacion",label:"Graduación",icon:Award,modulo:"graduacion"}]},
+      {id:"graduacion",label:"Graduación",icon:Award,modulo:"graduacion"},{id:"insignias",label:"Insignia de año completado",icon:Award}]},
     {id:"finanzas_g",label:"Finanzas",icon:DollarSign,items:[
       {id:"alertas",label:"Alertas",icon:AlertCircle,modulo:"alertas"},{id:"finanzas",label:"Gastos, deudas y caja",icon:DollarSign},
       {id:"ingresos",label:"Ingresos extra",icon:TrendingUp,modulo:"ingresos"},{id:"rentabilidad",label:"Rentabilidad de secciones",icon:BarChart3},{id:"cuentas",label:"Cuentas por cobrar y pagar",icon:Scale},{id:"reportes",label:"Reportes",icon:FileText}]},
@@ -1013,6 +1014,7 @@ export default function App() {
     materiales:<MaterialesPage {...propsSuc}/>,
     graduacion:<GraduacionPage {...propsSuc}/>,
     historial:<HistorialPage {...propsSuc}/>,
+    insignias:<InsigniasPage data={dataSuc} showToast={showToast} abrirWhatsApp={abrirWhatsApp}/>,
     recordatorios:<RecordatoriosPage {...propsSuc}/>,
     ingresos:<IngresosPage {...propsSuc}/>,
     alertas:<AlertasFinanzasPage data={dataSuc} showToast={showToast} sucursalActiva={sucursalActiva}/>,
