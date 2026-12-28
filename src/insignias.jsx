@@ -7,7 +7,7 @@
 // se envió queda anotado en este navegador.
 // ════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Award, Download, Send, Phone, Volume2, VolumeX, X } from "lucide-react";
+import { Award, Download, Image as ImagenIcono, Send, Phone, Volume2, VolumeX, X } from "lucide-react";
 import { useMarca } from "./marca";
 import { estadoDelAnio, mensajeInsignia, nivelDe, soloNombres, PRIMER_ANIO } from "./insigniaReglas";
 import { crearImagenInsignia, crearVideoInsignia, puedeCrearVideo } from "./insigniaVideo";
@@ -83,7 +83,7 @@ function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCe
   const [fallo, setFallo] = useState(false);
   const [intento, setIntento] = useState(0);
   const [sonido, setSonido] = useState(false);
-  const [paso, setPaso] = useState(false);   // ya se abrió el chat en computadora
+  const [paso, setPaso] = useState("");      // en computadora, con qué se abrió el chat: "video" | "imagen" | "sin-copiar"
   const turno = useRef(0);
   const nivel = completo ? nivelSec : "";
   const limpio = nombre.trim();
@@ -94,7 +94,7 @@ function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCe
   // El video se arma solo al abrir y otra vez si cambia un dato (espera a que deje de escribir)
   useEffect(() => {
     const mio = ++turno.current; const cancelado = () => turno.current !== mio;
-    setListo(null); setFallo(false); setAvance(0); setPaso(false);
+    setListo(null); setFallo(false); setAvance(0); setPaso("");
     if (!limpio) return () => { turno.current++; };
     const datos = { nombre: limpio, anio, doce, nivel, escuela, lugar: LUGAR };
     const espera = setTimeout(async () => {
@@ -118,7 +118,16 @@ function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCe
     try { await navigator.share({ files: [listo.archivo], text: texto }); onEnviada(); }
     catch (e) { if (e?.name !== "AbortError") showToast("No se pudo compartir. Descárguelo y adjúntelo en WhatsApp.", "error"); }
   };
-  const chat = () => { bajar(listo.url, listo.archivo.name); abrirWhatsApp(tel, texto); setPaso(true); onEnviada(); };
+  const chat = () => { bajar(listo.url, listo.archivo.name); abrirWhatsApp(tel, texto); setPaso("video"); onEnviada(); };
+  // Los navegadores solo dejan copiar imágenes (PNG), no videos: por eso Ctrl+V directo va con la imagen.
+  // La promesa se pasa entera a ClipboardItem para no perder el permiso del clic.
+  const chatImagen = async () => {
+    const png = crearImagenInsignia({ nombre: limpio, anio, doce, nivel, escuela, lugar: LUGAR }, logoSrc);
+    try { await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]); }
+    catch (e) { console.error(e); setPaso("sin-copiar"); return; }
+    if (tel) { abrirWhatsApp(tel, texto); onEnviada(); }
+    setPaso("imagen");
+  };
   const enTelefono = esTelefono();
   const cosa = listo && !listo.video ? "imagen" : "video";
 
@@ -136,19 +145,23 @@ function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCe
             <label className="mk-lab" htmlFor="ins-nombre">Nombre que sale en el video</label>
             <input id="ins-nombre" className="ins-campo" value={nombre} maxLength={32} onChange={(e) => setNombre(e.target.value)} />
             <label className={"mk-item" + (completo ? " sel" : "")}><input type="checkbox" checked={completo} disabled={!nivelSec} onChange={() => setCompleto(!completo)} /><span>Completó el nivel{nivelSec && <b> {nivelSec}</b>}<em>Márquelo solo si ya terminó el nivel. Sin marcar, felicita por el año de inglés.</em></span></label>
-            <label className={"mk-item" + (doce ? " sel" : "")}><input type="checkbox" checked={doce} onChange={() => setDoce(!doce)} /><span>Pagó las 12 mensualidades (enero a diciembre)<em>{fila.pagados >= 12 ? "Los 12 pagos están en el sistema." : `En el sistema hay ${fila.pagados} pagos del ${anio}. Sin marcar, dice «todas sus mensualidades».`}</em></span></label>
+            <label className={"mk-item" + (doce ? " sel" : "")}><input type="checkbox" checked={doce} onChange={() => setDoce(!doce)} /><span>Pagó las 12 mensualidades (enero a diciembre)<em>{fila.pagados >= 12 ? "Los 12 pagos están en el sistema." : `En el sistema hay ${fila.pagados} ${fila.pagados === 1 ? "pago" : "pagos"} del ${anio}. Sin marcar, dice «todas sus mensualidades».`}</em></span></label>
             <div className="mk-lab">Mensaje para {fila.padre?.nombre || "el padre"}</div>
             <div className="dm-msg ins-msg">{texto}</div>
             {listo && !listo.video && <div className="rm-frase ambar ins-aviso">Este navegador no puede crear videos, por eso salió como imagen. Con Chrome o Edge actualizado sale el video.</div>}
-            {paso && <div className="rm-frase verde ins-aviso">El {cosa} quedó en Descargas y el chat ya está abierto. Arrástrelo al chat (o use el clip) y dele Enviar.</div>}
+            {paso === "video" && <div className="rm-frase verde ins-aviso"><div>El {cosa} quedó en Descargas y el chat ya está abierto. Para pegarlo:<ol className="ins-pasos"><li>Abra la carpeta <b>Descargas</b> y toque una vez «{listo?.archivo.name}».</li><li>Presione <b>Ctrl+C</b>.</li><li>En el chat presione <b>Ctrl+V</b> y dele Enviar.</li></ol></div></div>}
+            {paso === "imagen" && <div className="rm-frase verde ins-aviso">Imagen copiada (sin movimiento ni música). En el chat{tel ? "" : " del padre"} presione Ctrl+V y dele Enviar.</div>}
+            {paso === "sin-copiar" && <div className="rm-frase ambar ins-aviso">Este navegador no dejó copiar la imagen. Use el video.</div>}
             {!tel && !enTelefono && <div className="rm-frase ambar ins-aviso">Este padre no tiene teléfono guardado. Descargue el {cosa} y envíelo usted.</div>}
             <div className="dm-acciones">
               {enTelefono && (!listo || comparte)
                 ? <button className="dm-btn wa" disabled={!listo} onClick={compartir}><Send size={15} />Enviar por WhatsApp</button>
                 : tel && <button className="dm-btn wa" disabled={!listo} onClick={chat}><Phone size={15} />Descargar y abrir chat</button>}
               <button className="dm-btn sec" disabled={!listo} onClick={() => bajar(listo.url, listo.archivo.name)}><Download size={15} />Descargar</button>
+              {!enTelefono && comparte && <button className="dm-btn sec" onClick={compartir}><Send size={15} />Compartir</button>}
+              {!enTelefono && <button className="dm-btn sec" disabled={!listo} onClick={chatImagen}><ImagenIcono size={15} />Copiar como imagen{tel ? " y abrir chat" : ""}</button>}
             </div>
-            <p className="dm-nota">{enTelefono ? "Al tocar Enviar, elija WhatsApp y luego el contacto del padre." : <>WhatsApp no deja adjuntar solo desde la computadora: hay que arrastrar el {cosa} al chat. Desde el teléfono se adjunta solo.{paso && tel && <> ¿No se abrió? <a href={linkWhatsApp(tel, texto)} target="_blank" rel="noreferrer">Abrir WhatsApp Web</a></>}</>}</p>
+            <p className="dm-nota">{enTelefono ? "Al tocar Enviar, elija WhatsApp y luego el contacto del padre." : <>El navegador no permite copiar videos, solo imágenes: el video se copia desde Descargas.{paso && tel && <> ¿No se abrió? <a href={linkWhatsApp(tel, texto)} target="_blank" rel="noreferrer">Abrir WhatsApp Web</a></>}</>}</p>
           </div>
         </div>
       </div>
