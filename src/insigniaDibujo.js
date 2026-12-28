@@ -5,7 +5,7 @@
 // ese cuadro completo (vertical 1080×1920, tamaño de estado de WhatsApp).
 // No usa azar ni reloj, así el mismo alumno da siempre el mismo video.
 //
-// datos: { nombre, anio, doce (bool), nivel ("" = no se menciona el nivel), escuela, lugar }
+// datos: { nombre, anio, desde (0 = enero … 11 = diciembre: primer mes pagado), nivel ("" = no se menciona el nivel), escuela, lugar }
 // ════════════════════════════════════════════════════════════
 export const ANCHO = 1080, ALTO = 1920, FPS = 30, DURACION = 10.5;
 const CORTE = 3.7;              // segundo en que entra la insignia del alumno
@@ -100,25 +100,24 @@ function escenaFamilia(c, t, d, logo) {
   logoEn(c, logo, 540, 345, 340);
   texto(c, "¡Felicidades,", 540, 660, 118, 600, AZUL);
   texto(c, "familia!", 540, 785, 118, 600, NARANJA);
-  if (d.doce) {
-    MESES.forEach((m, i) => {
-      const x = 210 + (i % 4) * 220, y = 960 + Math.floor(i / 4) * 205, p = (t - 0.35 - i * 0.13) / 0.3;
-      c.fillStyle = "#F3E3CD"; c.beginPath(); c.arc(x, y, 82, 0, 7); c.fill();
-      if (p <= 0) texto(c, m, x, y + 14, 42, 600, "#B59A78");
-      conEscala(c, x, y, rebote(p), () => {
-        c.fillStyle = NARANJA; c.beginPath(); c.arc(0, 0, 86, 0, 7); c.fill();
-        check(c, 0, -20, 52, "#FFFFFF", 13); texto(c, m, 0, 56, 36, 600, "#FFFFFF");
-      });
+  // Un círculo por mes, desde el primero que pagó hasta diciembre; a cada uno le cae su check
+  const meses = MESES.slice(d.desde), n = meses.length;
+  const cols = n <= 3 ? n : n === 5 || n === 6 || n === 9 ? 3 : 4, filas = Math.ceil(n / cols);
+  const k = filas < 3 && cols < 4 ? 1.3 : 1;                    // con pocos meses, círculos más grandes
+  meses.forEach((m, i) => {
+    const fila = Math.floor(i / cols), enFila = fila === filas - 1 ? n - fila * cols : cols;
+    const x = 540 + (i % cols - (enFila - 1) / 2) * 220 * k, y = 1165 + (fila - (filas - 1) / 2) * 205 * k, p = (t - 0.35 - i * (1.45 / Math.max(n, 6))) / 0.3;
+    c.save(); c.translate(x, y); c.scale(k, k);
+    c.fillStyle = "#F3E3CD"; c.beginPath(); c.arc(0, 0, 82, 0, 7); c.fill();
+    if (p <= 0) texto(c, m, 0, 14, 42, 600, "#B59A78");
+    conEscala(c, 0, 0, rebote(p), () => {
+      c.fillStyle = NARANJA; c.beginPath(); c.arc(0, 0, 86, 0, 7); c.fill();
+      check(c, 0, -20, 52, "#FFFFFF", 13); texto(c, m, 0, 56, 36, 600, "#FFFFFF");
     });
-  } else {
-    const p = suave((t - 0.3) / 1.3);
-    c.lineWidth = 34; c.strokeStyle = "#F3E3CD"; c.beginPath(); c.arc(540, 1160, 235, 0, 7); c.stroke();
-    c.strokeStyle = NARANJA; c.lineCap = "round"; c.beginPath(); c.arc(540, 1160, 235, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * p + 0.001); c.stroke();
-    texto(c, String(d.anio), 540, 1155, 130, 600, AZUL);
-    check(c, 540, 1240, 74, NARANJA, 22, (t - 1.4) / 0.35);
-  }
+    c.restore();
+  });
   subir(c, (t - 2.0) / 0.4, () => {
-    texto(c, d.doce ? "Completaron las 12 mensualidades" : "Completaron todas sus mensualidades", 540, 1575, 62, 600, AZUL, 940);
+    texto(c, d.desde === 0 ? "Completaron las 12 mensualidades" : "Completaron todas sus mensualidades", 540, 1575, 62, 600, AZUL, 940);
     texto(c, `del año ${d.anio}. ¡Gracias por su confianza!`, 540, 1650, 50, 500, "#6B4A2B", 940);
   });
 }

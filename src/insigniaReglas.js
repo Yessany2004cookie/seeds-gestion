@@ -5,8 +5,8 @@
 // cobro por alumno y mes, pagado si tiene comprobante o está marcado pagado.
 // Año completo = diciembre pagado y ningún cobro de ese año pendiente.
 // El sistema empezó a registrar en julio de 2026, así que tener menos de 12
-// pagos anotados no es deber: el video dice «todas sus mensualidades» y solo
-// dice «12» cuando constan las 12 (o administración lo marca).
+// pagos anotados no es deber: el video pone el check desde el primer mes anotado
+// (administración puede corregirlo) y solo dice «12» cuando es desde enero.
 // ════════════════════════════════════════════════════════════
 export const MESES = ["Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"];
 export const PRIMER_ANIO = 2026;
@@ -31,7 +31,7 @@ export function estadoDelAnio(data, anio) {
     const meses = porAlumno[a.id];
     if (!meses) return;
     const deben = MESES.filter((m) => meses[m] && !meses[m].pagado);
-    const fila = { alumno: a, padre: padres[a.padre_id] || null, seccion: String(secs[a.seccion_id]?.nombre || "").trim(), pagados: MESES.filter((m) => meses[m]?.pagado).length };
+    const fila = { alumno: a, padre: padres[a.padre_id] || null, seccion: String(secs[a.seccion_id]?.nombre || "").trim(), pagados: MESES.filter((m) => meses[m]?.pagado).length, desde: MESES.findIndex((m) => meses[m]) };
     if (!deben.length && meses.Diciembre) listos.push(fila);
     else if (secs[a.seccion_id]?.pausada) return; // sección en pausa: no se le está cobrando
     else if (!deben.length || (deben.length === 1 && deben[0] === "Diciembre")) soloDiciembre.push({ ...fila, sinCobro: !meses.Diciembre });
