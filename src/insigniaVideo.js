@@ -10,7 +10,9 @@ import { dibujarInsignia, ANCHO, ALTO, FPS, DURACION, T_IMAGEN } from "./insigni
 import { LOGO_SEEDS } from "./logo";
 import musicaUrl from "./insigniaMusica.m4a";
 
-const VIDEO = { codec: "avc", bitrate: 5_000_000 };
+// 10 Mb/s: con menos, el confeti y los bordes salían dentados. Quedan unos 13 MB,
+// bajo los 16 MB que WhatsApp ha usado como tope de video.
+const VIDEO = { codec: "avc", bitrate: 10_000_000, latencyMode: "quality" };
 
 async function cargarLogo(src) {
   const img = new Image(); img.src = src || LOGO_SEEDS; await img.decode();
