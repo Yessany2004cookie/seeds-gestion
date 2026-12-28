@@ -23,7 +23,7 @@ import { useRecorrido, Recorrido, BotonAyuda, PASOS_ADMIN } from "./recorrido";
 import { SelectorFondo } from "./fondo";
 import { useModulos, ModulosPanel } from "./modulos";
 import { RespaldosAutomaticos } from "./respaldosAuto";
-import { InsigniasPage } from "./insignias";
+import { InsigniasPage, FilaInsignia } from "./insignias";
 import { MarketingApp, MarketingPanel, PAGINAS_MARKETING } from "./marketing";
 import { RrhhApp, RecursosHumanosPanel, PAGINAS_RRHH } from "./rrhh";
 import { AvisoNovedadesInicio } from "./marketingNovedades";
@@ -2570,6 +2570,7 @@ function HistorialPage({data,loadData,showToast}){
                 <td style={{padding:"8px 10px",textAlign:"center"}}>{accion}</td>
               </tr>);
             })}
+            {alumno&&<FilaInsignia key={alumno.id} data={data} alumno={alumno} anio={anio} showToast={showToast} abrirWhatsApp={abrirWhatsApp}/>}
           </tbody>
         </table>
       </div>
