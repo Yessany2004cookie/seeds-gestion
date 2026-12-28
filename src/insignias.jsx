@@ -115,6 +115,9 @@ function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCe
 
   const comparte = listo && navigator.canShare && navigator.canShare({ files: [listo.archivo] });
   const compartir = async () => {
+    // En computadora WhatsApp puede no recibir el texto junto con el archivo: el mensaje queda copiado para pegarlo.
+    // Va sin await: esperar aquí gastaría el permiso del clic que necesita share().
+    if (!enTelefono) { navigator.clipboard?.writeText(texto).catch(() => null); setPaso("compartir"); }
     try { await navigator.share({ files: [listo.archivo], text: texto }); onEnviada(); }
     catch (e) { if (e?.name !== "AbortError") showToast("No se pudo compartir. Descárguelo y adjúntelo en WhatsApp.", "error"); }
   };
@@ -156,19 +159,18 @@ function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCe
             <div className="mk-lab">Mensaje para {fila.padre?.nombre || "el padre"}</div>
             <div className="dm-msg ins-msg">{texto}</div>
             {listo && !listo.video && <div className="rm-frase ambar ins-aviso">Este navegador no puede crear videos, por eso salió como imagen. Con Chrome o Edge actualizado sale el video.</div>}
+            {paso === "compartir" && <div className="rm-frase verde ins-aviso"><div>En la ventana de compartir elija <b>WhatsApp</b> y busque a {fila.padre?.nombre || "el padre"}{tel ? ` (${tel})` : ""}. El mensaje quedó copiado: péguelo con <b>Ctrl+V</b>. Si WhatsApp no sale en esa ventana, use «Descargar y abrir chat».</div></div>}
             {paso === "video" && <div className="rm-frase verde ins-aviso"><div>El {cosa} quedó en Descargas y el chat ya está abierto. Para pegarlo:<ol className="ins-pasos"><li>Abra la carpeta <b>Descargas</b> y toque una vez «{listo?.archivo.name}».</li><li>Presione <b>Ctrl+C</b>.</li><li>En el chat presione <b>Ctrl+V</b> y dele Enviar.</li></ol></div></div>}
             {paso === "imagen" && <div className="rm-frase verde ins-aviso">Imagen copiada (sin movimiento ni música). En el chat{tel ? "" : " del padre"} presione Ctrl+V y dele Enviar.</div>}
             {paso === "sin-copiar" && <div className="rm-frase ambar ins-aviso">Este navegador no dejó copiar la imagen. Use el video.</div>}
             {!tel && !enTelefono && <div className="rm-frase ambar ins-aviso">Este padre no tiene teléfono guardado. Descargue el {cosa} y envíelo usted.</div>}
             <div className="dm-acciones">
-              {enTelefono && (!listo || comparte)
-                ? <button className="dm-btn wa" disabled={!listo} onClick={compartir}><Send size={15} />Enviar por WhatsApp</button>
-                : tel && <button className="dm-btn wa" disabled={!listo} onClick={chat}><Phone size={15} />Descargar y abrir chat</button>}
+              {(enTelefono ? !listo || comparte : comparte) && <button className="dm-btn wa" disabled={!listo} onClick={compartir}><Send size={15} />{enTelefono ? "Enviar por WhatsApp" : "Enviar sin descargar"}</button>}
+              {!(enTelefono && (!listo || comparte)) && tel && <button className={"dm-btn " + (comparte ? "sec" : "wa")} disabled={!listo} onClick={chat}><Phone size={15} />Descargar y abrir chat</button>}
               <button className="dm-btn sec" disabled={!listo} onClick={() => bajar(listo.url, listo.archivo.name)}><Download size={15} />Descargar</button>
-              {!enTelefono && comparte && <button className="dm-btn sec" onClick={compartir}><Send size={15} />Compartir</button>}
               {!enTelefono && <button className="dm-btn sec" disabled={!listo} onClick={chatImagen}><ImagenIcono size={15} />Copiar como imagen{tel ? " y abrir chat" : ""}</button>}
             </div>
-            <p className="dm-nota">{enTelefono ? "Al tocar Enviar, elija WhatsApp y luego el contacto del padre." : <>El navegador no permite copiar videos, solo imágenes: el video se copia desde Descargas.{paso && tel && <> ¿No se abrió? <a href={linkWhatsApp(tel, texto)} target="_blank" rel="noreferrer">Abrir WhatsApp Web</a></>}</>}</p>
+            <p className="dm-nota">{enTelefono ? "Al tocar Enviar, elija WhatsApp y luego el contacto del padre." : <>{comparte && "«Enviar sin descargar» abre la ventana de compartir de su computadora. "}El navegador no permite copiar videos con Ctrl+C, solo imágenes.{paso && tel && <> ¿No se abrió? <a href={linkWhatsApp(tel, texto)} target="_blank" rel="noreferrer">Abrir WhatsApp Web</a></>}</>}</p>
           </div>
         </div>
       </div>
