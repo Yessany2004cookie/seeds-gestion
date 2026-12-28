@@ -50,10 +50,17 @@ export function soloNombres(completo) {
 // "Big Fun 3 , 2026" → "Big Fun 3"
 export const nivelDe = (seccion) => String(seccion || "").replace(/[\s,\-–]*\b20\d{2}\b/g, "").trim();
 
-export function mensajeInsignia({ padre, nombre, anio, doce, nivel, escuela }) {
+// Grupos que en diciembre van a la mitad del nivel (Big Fun 3 empezó el 20 de junio de 2026).
+// Solo decide qué sale escogido al abrir; en la ventana se puede cambiar por alumno.
+const A_MEDIO_NIVEL = { 2026: ["Big Fun 3"] };
+export const tipoInicial = (nivel, anio) => ((A_MEDIO_NIVEL[anio] || []).includes(nivel) ? "mitad" : "anio");
+
+export function mensajeInsignia({ padre, nombre, anio, desde, nivel, mitad, escuela }) {
   const p = String(padre || "").trim().split(/\s+/)[0];
   return `¡Felicidades${p ? ", " + p : ""}! 🎉\n\n` +
-    `Su familia completó ${doce ? "las 12 mensualidades" : "todas sus mensualidades"} del año ${anio} en ${escuela}. ¡Gracias por su confianza!\n\n` +
-    (nivel ? `Y felicidades a ${nombre} por completar ${nivel}. Estamos listos para avanzar al siguiente nivel.` : `Y felicidades a ${nombre} por completar su año ${anio} de inglés.`) +
+    (mitad ? `Su familia ${desde <= 6 ? "ya pagó la mitad del año de estudio" : "va al día a la mitad del año de estudio"} en ${escuela}. ¡Gracias por su confianza!\n\n` +
+      `Y felicidades a ${nombre} por cursar la mitad de ${nivel}. ¡Vamos por la otra mitad!`
+    : `Su familia completó ${desde === 0 ? "las 12 mensualidades" : "todas sus mensualidades"} del año ${anio} en ${escuela}. ¡Gracias por su confianza!\n\n` +
+    (nivel ? `Y felicidades a ${nombre} por completar ${nivel}. Estamos listos para avanzar al siguiente nivel.` : `Y felicidades a ${nombre} por completar su año ${anio} de inglés.`)) +
     `\n\nEsta insignia es de ustedes 🧡`;
 }
