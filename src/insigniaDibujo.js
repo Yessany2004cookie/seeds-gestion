@@ -5,7 +5,8 @@
 // ese cuadro completo (vertical 1080×1920, tamaño de estado de WhatsApp).
 // No usa azar ni reloj, así el mismo alumno da siempre el mismo video.
 //
-// datos: { nombre, anio, desde (0 = enero … 11 = diciembre: primer mes pagado), nivel ("" = no se menciona el nivel), escuela, lugar }
+// datos: { nombre, anio, desde (0 = enero … 11 = diciembre: primer mes pagado), nivel ("" = no se menciona el nivel),
+//          mitad (bool: va a la mitad de ese nivel y del año de estudio), escuela, lugar }
 // ════════════════════════════════════════════════════════════
 export const ANCHO = 1080, ALTO = 1920, FPS = 30, DURACION = 10.5;
 const CORTE = 3.7;              // segundo en que entra la insignia del alumno
@@ -78,13 +79,15 @@ function logoEn(c, logo, x, y, ancho) {
 }
 
 // Medalla: roseta naranja, centro blanco con el logo y cinta con el texto
-function medalla(c, logo, cinta, t) {
+function medalla(c, logo, cinta, t, mitad) {
   c.fillStyle = "#D94F00";
   [[-1, 0.3], [1, -0.3]].forEach(([l, g]) => { c.save(); c.translate(l * 120, 230); c.rotate(g); c.beginPath(); c.moveTo(-75, 0); c.lineTo(75, 0); c.lineTo(75, 250); c.lineTo(0, 195); c.lineTo(-75, 250); c.fill(); c.restore(); });
   c.save(); c.rotate(t * 0.12); c.fillStyle = NARANJA; c.beginPath();
   const n = 20; for (let i = 0; i <= n * 12; i++) { const a = (i / (n * 12)) * Math.PI * 2, r = 345 + 17 * Math.cos(a * n); c[i ? "lineTo" : "moveTo"](Math.cos(a) * r, Math.sin(a) * r); }
   c.fill(); c.restore();
-  c.fillStyle = AMARILLO; c.beginPath(); c.arc(0, 0, 306, 0, 7); c.fill();
+  c.fillStyle = mitad ? "#C24A00" : AMARILLO; c.beginPath(); c.arc(0, 0, mitad ? 314 : 306, 0, 7); c.fill();
+  // A medio camino: el aro amarillo se llena solo hasta la mitad
+  if (mitad) { c.strokeStyle = AMARILLO; c.lineWidth = 26; c.lineCap = "butt"; c.beginPath(); c.arc(0, 0, 301, -Math.PI / 2, -Math.PI / 2 + Math.PI * suave((t - 0.5) / 1.1) + 0.001); c.stroke(); }
   c.fillStyle = "#FFFFFF"; c.beginPath(); c.arc(0, 0, 290, 0, 7); c.fill();
   logoEn(c, logo, 0, -28, 400);
   // Cinta al frente
@@ -117,8 +120,11 @@ function escenaFamilia(c, t, d, logo) {
     c.restore();
   });
   subir(c, (t - 2.0) / 0.4, () => {
-    texto(c, d.desde === 0 ? "Completaron las 12 mensualidades" : "Completaron todas sus mensualidades", 540, 1575, 62, 600, AZUL, 940);
-    texto(c, `del año ${d.anio}. ¡Gracias por su confianza!`, 540, 1650, 50, 500, "#6B4A2B", 940);
+    // «Pagaron la mitad» solo si pagan desde julio o antes; quien entró después está al día, pero no pagó medio año
+    const l = d.mitad ? (d.desde <= 6 ? ["Ya pagaron la mitad", "del año de estudio."] : ["Van al día a la mitad", "del año de estudio."])
+      : [d.desde === 0 ? "Completaron las 12 mensualidades" : "Completaron todas sus mensualidades", `del año ${d.anio}.`];
+    texto(c, l[0], 540, 1575, 62, 600, AZUL, 940);
+    texto(c, `${l[1]} ¡Gracias por su confianza!`, 540, 1650, 50, 500, "#6B4A2B", 940);
   });
 }
 
@@ -129,14 +135,14 @@ function escenaAlumno(c, t, d, logo) {
   c.fillStyle = f; c.fillRect(0, 0, ANCHO, ALTO);
   rayos(c, 540, 600, t * 0.1, 0.07);
   confeti(c, t);
-  conEscala(c, 540, 600, rebote((e - 0.05) / 0.6) * (1 + 0.012 * Math.sin(e * 3)), () => medalla(c, logo, d.nivel ? "NIVEL COMPLETADO" : `AÑO ${d.anio} COMPLETO`, e), Math.sin(e * 1.6) * 0.025);
+  conEscala(c, 540, 600, rebote((e - 0.05) / 0.6) * (1 + 0.012 * Math.sin(e * 3)), () => medalla(c, logo, d.mitad ? "MITAD DEL NIVEL" : d.nivel ? "NIVEL COMPLETADO" : `AÑO ${d.anio} COMPLETO`, e, d.mitad), Math.sin(e * 1.6) * 0.025);
   subir(c, (e - 0.55) / 0.4, () => texto(c, "¡Felicidades,", 540, 1180, 78, 500, AMARILLO));
   conEscala(c, 540, 1285, 0.6 + 0.4 * rebote((e - 0.75) / 0.45), () => { c.globalAlpha = lim((e - 0.75) / 0.2); texto(c, `${d.nombre}!`, 0, 40, 150, 600, "#FFFFFF", 960); });
   subir(c, (e - 1.35) / 0.4, () => {
-    texto(c, d.nivel ? `Completaste ${d.nivel}` : `Completaste tu año ${d.anio} de inglés`, 540, 1435, 66, 600, "#FFFFFF", 940);
+    texto(c, d.mitad ? `Cursaste la mitad de ${d.nivel}` : d.nivel ? `Completaste ${d.nivel}` : `Completaste tu año ${d.anio} de inglés`, 540, 1435, 66, 600, "#FFFFFF", 940);
   });
   subir(c, (e - 2.1) / 0.4, () => {
-    texto(c, d.nivel ? "¡Vamos por el siguiente nivel" : "¡Vamos por más inglés", 540, 1530, 52, 500, "#D6E2FF", 940);
+    texto(c, d.mitad ? "¡Vamos por la otra mitad" : d.nivel ? "¡Vamos por el siguiente nivel" : "¡Vamos por más inglés", 540, 1530, 52, 500, "#D6E2FF", 940);
     texto(c, "y por tu futuro!", 540, 1592, 52, 500, "#D6E2FF", 940);
   });
   subir(c, (e - 2.7) / 0.4, () => {

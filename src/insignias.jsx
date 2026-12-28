@@ -9,7 +9,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Award, Download, Image as ImagenIcono, Send, Phone, Volume2, VolumeX, X } from "lucide-react";
 import { useMarca } from "./marca";
-import { estadoDelAnio, mensajeInsignia, nivelDe, soloNombres, MESES, PRIMER_ANIO } from "./insigniaReglas";
+import { estadoDelAnio, mensajeInsignia, nivelDe, soloNombres, tipoInicial, MESES, PRIMER_ANIO } from "./insigniaReglas";
 import { crearImagenInsignia, crearVideoInsignia, puedeCrearVideo } from "./insigniaVideo";
 import { linkWhatsApp } from "./desercion";
 import "./resumenMes.css";
@@ -76,7 +76,7 @@ function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCe
   const escuela = "Seeds English School";
   const nivelSec = nivelDe(fila.seccion);
   const [nombre, setNombre] = useState(soloNombres(fila.alumno.nombre));
-  const [completo, setCompleto] = useState(false);
+  const [tipo, setTipo] = useState(tipoInicial(nivelSec, anio)); // "anio" | "nivel" | "mitad"
   const [desde, setDesde] = useState(fila.desde); // primer mes que sale con check
   const [avance, setAvance] = useState(0);
   const [listo, setListo] = useState(null);  // { archivo, url, video }
@@ -85,10 +85,10 @@ function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCe
   const [sonido, setSonido] = useState(false);
   const [paso, setPaso] = useState("");      // en computadora, con qué se abrió el chat: "video" | "imagen" | "sin-copiar"
   const turno = useRef(0);
-  const nivel = completo ? nivelSec : "";
+  const nivel = tipo === "anio" ? "" : nivelSec, mitad = tipo === "mitad";
   const limpio = nombre.trim();
   const logoSrc = marca.logoSrc;
-  const texto = mensajeInsignia({ padre: fila.padre?.nombre, nombre: limpio, anio, doce: desde === 0, nivel, escuela });
+  const texto = mensajeInsignia({ padre: fila.padre?.nombre, nombre: limpio, anio, desde, nivel, mitad, escuela });
   const tel = fila.padre?.telefono;
 
   // El video se arma solo al abrir y otra vez si cambia un dato (espera a que deje de escribir)
@@ -96,7 +96,7 @@ function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCe
     const mio = ++turno.current; const cancelado = () => turno.current !== mio;
     setListo(null); setFallo(false); setAvance(0); setPaso("");
     if (!limpio) return () => { turno.current++; };
-    const datos = { nombre: limpio, anio, desde, nivel, escuela, lugar: LUGAR };
+    const datos = { nombre: limpio, anio, desde, nivel, mitad, escuela, lugar: LUGAR };
     const espera = setTimeout(async () => {
       try {
         let blob = null;
@@ -109,7 +109,7 @@ function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCe
       } catch (e) { console.error(e); if (!cancelado()) setFallo(true); }
     }, 600);
     return () => { clearTimeout(espera); turno.current++; };
-  }, [limpio, anio, desde, nivel, logoSrc, intento]);
+  }, [limpio, anio, desde, nivel, mitad, logoSrc, intento]);
   useEffect(() => () => { if (listo) URL.revokeObjectURL(listo.url); }, [listo]);
   useEffect(() => { const f = (e) => e.key === "Escape" && onCerrar(); window.addEventListener("keydown", f); return () => window.removeEventListener("keydown", f); }, [onCerrar]);
 
@@ -122,7 +122,7 @@ function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCe
   // Los navegadores solo dejan copiar imágenes (PNG), no videos: por eso Ctrl+V directo va con la imagen.
   // La promesa se pasa entera a ClipboardItem para no perder el permiso del clic.
   const chatImagen = async () => {
-    const png = crearImagenInsignia({ nombre: limpio, anio, desde, nivel, escuela, lugar: LUGAR }, logoSrc);
+    const png = crearImagenInsignia({ nombre: limpio, anio, desde, nivel, mitad, escuela, lugar: LUGAR }, logoSrc);
     try { await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]); }
     catch (e) { console.error(e); setPaso("sin-copiar"); return; }
     if (tel) { abrirWhatsApp(tel, texto); onEnviada(); }
@@ -144,7 +144,12 @@ function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCe
           <div className="ins-datos">
             <label className="mk-lab" htmlFor="ins-nombre">Nombre que sale en el video</label>
             <input id="ins-nombre" className="ins-campo" value={nombre} maxLength={32} onChange={(e) => setNombre(e.target.value)} />
-            <label className={"mk-item" + (completo ? " sel" : "")}><input type="checkbox" checked={completo} disabled={!nivelSec} onChange={() => setCompleto(!completo)} /><span>Completó el nivel{nivelSec && <b> {nivelSec}</b>}<em>Márquelo solo si ya terminó el nivel. Sin marcar, felicita por el año de inglés.</em></span></label>
+            <label className="mk-lab" htmlFor="ins-tipo">Qué felicita</label>
+            <select id="ins-tipo" className="ins-campo" value={tipo} onChange={(e) => setTipo(e.target.value)}>
+              <option value="anio">Completó su año {anio} de inglés</option>
+              {nivelSec && <option value="nivel">Completó el nivel {nivelSec}</option>}
+              {nivelSec && <option value="mitad">Va a la mitad de {nivelSec}</option>}
+            </select>
             <label className="mk-lab" htmlFor="ins-desde">Meses con check: desde</label>
             <select id="ins-desde" className="ins-campo" value={desde} onChange={(e) => setDesde(Number(e.target.value))}>{MESES.map((m, i) => <option key={m} value={i}>{i === 11 ? "Solo diciembre" : `${m} a diciembre${i === 0 ? " (las 12)" : ""}`}</option>)}</select>
             <p className="dm-nota ins-nota">{fila.pagados >= 12 ? "Los 12 pagos están en el sistema." : `En el sistema el primer mes del ${anio} es ${MESES[fila.desde].toLowerCase()}. Si pagó desde antes, cámbielo.`}</p>
