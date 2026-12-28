@@ -55,5 +55,5 @@ export function mensajeInsignia({ padre, nombre, anio, doce, nivel, escuela }) {
   return `¡Felicidades${p ? ", " + p : ""}! 🎉\n\n` +
     `Su familia completó ${doce ? "las 12 mensualidades" : "todas sus mensualidades"} del año ${anio} en ${escuela}. ¡Gracias por su confianza!\n\n` +
     (nivel ? `Y felicidades a ${nombre} por completar ${nivel}. Estamos listos para avanzar al siguiente nivel.` : `Y felicidades a ${nombre} por completar su año ${anio} de inglés.`) +
-    `\n\nEsta insignia es para ustedes: compártanla en sus estados y redes con mucho orgullo. 🧡`;
+    `\n\nEsta insignia es de ustedes 🧡`;
 }
