@@ -37,5 +37,5 @@
   .ins-datos .dm-acciones .dm-btn { flex: 1; min-height: 44px; justify-content: center; }
 }
 .ins-pasos { margin: 6px 0 0; padding-left: 20px; }
-.rm-frase .ins-pasos b { font-family: inherit; }
+.rm-frase.ins-aviso b { font-family: inherit; }
 .ins-datos .ins-nota { margin: 0; }
