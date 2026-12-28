@@ -7,9 +7,10 @@
 // se envió queda anotado en este navegador.
 // ════════════════════════════════════════════════════════════
 import { useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Award, Download, Image as ImagenIcono, Send, Phone, Volume2, VolumeX, X } from "lucide-react";
 import { useMarca } from "./marca";
-import { estadoDelAnio, mensajeInsignia, nivelDe, soloNombres, tipoInicial, MESES, PRIMER_ANIO } from "./insigniaReglas";
+import { estadoDelAnio, insigniaDeAlumno, mensajeInsignia, nivelDe, soloNombres, tipoInicial, MESES, PRIMER_ANIO } from "./insigniaReglas";
 import { crearImagenInsignia, crearVideoInsignia, puedeCrearVideo } from "./insigniaVideo";
 import { linkWhatsApp } from "./desercion";
 import "./resumenMes.css";
@@ -20,6 +21,9 @@ import "./insignias.css";
 const LUGAR = "Jesús de Otoro, Intibucá";
 const GUARDADO = "seeds_insignias_enviadas";
 const leerEnviadas = () => { try { return JSON.parse(localStorage.getItem(GUARDADO)) || {}; } catch { return {}; } };
+const anotarEnviada = (anio, id) => { const n = { ...leerEnviadas(), [`${anio}:${id}`]: new Date().toISOString() }; try { localStorage.setItem(GUARDADO, JSON.stringify(n)); } catch { /* sin espacio */ } return n; };
+const fechaCorta = (f) => new Date(f).toLocaleDateString("es-HN", { day: "numeric", month: "short" });
+const enLista = (xs) => (xs.length < 2 ? xs.join("") : `${xs.slice(0, -1).join(", ")} y ${xs[xs.length - 1]}`);
 const esTelefono = () => window.matchMedia("(pointer: coarse)").matches;
 const bajar = (url, nombre) => { const a = document.createElement("a"); a.href = url; a.download = nombre; a.click(); };
 
@@ -32,7 +36,7 @@ export function InsigniasPage({ data, showToast, abrirWhatsApp }) {
   const { listos, soloDiciembre, becados } = useMemo(() => estadoDelAnio(data, anio), [data, anio]);
   const anios = []; for (let y = hoy.getFullYear(); y >= PRIMER_ANIO; y--) anios.push(y);
   const clave = (id) => `${anio}:${id}`;
-  const marcar = (id) => { const n = { ...leerEnviadas(), [clave(id)]: new Date().toISOString() }; try { localStorage.setItem(GUARDADO, JSON.stringify(n)); } catch { /* sin espacio */ } setEnviadas(n); };
+  const marcar = (id) => setEnviadas(anotarEnviada(anio, id));
 
   return (
     <div className="mk">
@@ -51,7 +55,7 @@ export function InsigniasPage({ data, showToast, abrirWhatsApp }) {
                   <tr key={f.alumno.id}>
                     <td><b>{f.alumno.nombre}</b><div className="dm-sub">{f.seccion || "Sin sección"}</div></td>
                     <td>{f.padre?.nombre || "—"}<div className="dm-sub">{f.padre?.telefono || "Sin teléfono"}</div></td>
-                    <td>{en ? <span className="mk-ok">Enviada {new Date(en).toLocaleDateString("es-HN", { day: "numeric", month: "short" })}</span> : <span className="dm-pend">Por enviar</span>}</td>
+                    <td>{en ? <span className="mk-ok">Enviada {fechaCorta(en)}</span> : <span className="dm-pend">Por enviar</span>}</td>
                     <td className="mk-acc"><button className={"dm-btn chico " + (en ? "sec" : "nar")} onClick={() => setAbierto(f)}><Award size={14} />{en ? "Enviar otra vez" : "Crear y enviar"}</button></td>
                   </tr>
                 ); })}
@@ -68,6 +72,32 @@ export function InsigniasPage({ data, showToast, abrirWhatsApp }) {
       </div>
       {abierto && <VentanaInsignia key={abierto.alumno.id} fila={abierto} anio={anio} showToast={showToast} abrirWhatsApp={abrirWhatsApp} onEnviada={() => marcar(abierto.alumno.id)} onCerrar={() => setAbierto(null)} />}
     </div>
+  );
+}
+
+// Cobros → Historial: fila debajo de diciembre. Sale el botón cuando diciembre dice «Pagado» y no
+// debe ningún otro mes; si no, dice por qué. Historial también muestra «Pagado» cuando no hay cobro
+// anotado: ahí deja hacerla, pero pide confirmar que el pago sí se recibió.
+export function FilaInsignia({ data, alumno, anio, showToast, abrirWhatsApp }) {
+  const [abierta, setAbierta] = useState(false);
+  const [enviadas, setEnviadas] = useState(leerEnviadas);
+  const f = useMemo(() => insigniaDeAlumno(data, alumno, anio), [data, alumno, anio]);
+  if (anio < PRIMER_ANIO || !f.termino) return null;
+  const en = enviadas[`${anio}:${alumno.id}`];
+  const motivo = alumno.estado !== "activo" ? "No disponible: el alumno está de baja."
+    : alumno.beca === true ? "No disponible: el alumno es becado y no paga mensualidad."
+      : f.deben.length ? `Se habilita cuando esté al día. Debe ${enLista(f.deben.map((m) => m.toLowerCase()))}.` : "";
+  return (
+    <tr className="ins-hist">
+      <td colSpan={4}>
+        <div>
+          <Award size={18} />
+          <span><b>Insignia del {anio}</b>{motivo || (f.sinCobro ? "Diciembre no tiene cobro ni pago anotado. Confirme que lo pagó antes de enviarla." : en ? `Enviada ${fechaCorta(en)}` : "Terminó el año sin deber.")}</span>
+          {!motivo && <button className={"dm-btn chico " + (en ? "sec" : "nar")} onClick={() => setAbierta(true)}>{en ? "Enviar otra vez" : "Hacer insignia"}</button>}
+        </div>
+        {abierta && createPortal(<VentanaInsignia fila={f} anio={anio} showToast={showToast} abrirWhatsApp={abrirWhatsApp} onEnviada={() => setEnviadas(anotarEnviada(anio, alumno.id))} onCerrar={() => setAbierta(false)} />, document.body)}
+      </td>
+    </tr>
   );
 }
 
@@ -155,7 +185,7 @@ function VentanaInsignia({ fila, anio, showToast, abrirWhatsApp, onEnviada, onCe
             </select>
             <label className="mk-lab" htmlFor="ins-desde">Meses con check: desde</label>
             <select id="ins-desde" className="ins-campo" value={desde} onChange={(e) => setDesde(Number(e.target.value))}>{MESES.map((m, i) => <option key={m} value={i}>{i === 11 ? "Solo diciembre" : `${m} a diciembre${i === 0 ? " (las 12)" : ""}`}</option>)}</select>
-            <p className="dm-nota ins-nota">{fila.pagados >= 12 ? "Los 12 pagos están en el sistema." : `En el sistema el primer mes del ${anio} es ${MESES[fila.desde].toLowerCase()}. Si pagó desde antes, cámbielo.`}</p>
+            <p className="dm-nota ins-nota">{fila.pagados >= 12 ? "Los 12 pagos están en el sistema." : !fila.pagados ? `No hay pagos del ${anio} en el sistema. Elija desde qué mes pagó.` : `En el sistema el primer mes del ${anio} es ${MESES[fila.desde].toLowerCase()}. Si pagó desde antes, cámbielo.`}</p>
             <div className="mk-lab">Mensaje para {fila.padre?.nombre || "el padre"}</div>
             <div className="dm-msg ins-msg">{texto}</div>
             {listo && !listo.video && <div className="rm-frase ambar ins-aviso">Este navegador no puede crear videos, por eso salió como imagen. Con Chrome o Edge actualizado sale el video.</div>}

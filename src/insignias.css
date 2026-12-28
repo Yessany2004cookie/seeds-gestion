@@ -39,3 +39,11 @@
 .ins-pasos { margin: 6px 0 0; padding-left: 20px; }
 .rm-frase.ins-aviso b { font-family: inherit; }
 .ins-datos .ins-nota { margin: 0; }
+/* Cobros → Historial: fila debajo de diciembre */
+.ins-hist > td { padding: 12px 10px !important; }
+.ins-hist > td > div { display: flex; width: 100%; text-align: left; align-items: center; gap: 10px; flex-wrap: wrap; }
+.ins-hist svg { color: #D9641E; flex-shrink: 0; }
+.ins-hist span { flex: 1; min-width: 180px; font-size: 12px; color: var(--suave, #5B6576); }
+.ins-hist span b { display: block; font-size: 13px; color: var(--texto, #1F2937); }
+.ins-hist > td::before { display: none !important; }
+@media (max-width: 700px) { .ins-hist .dm-btn { width: 100%; min-height: 44px; justify-content: center; font-size: 13px; } }
