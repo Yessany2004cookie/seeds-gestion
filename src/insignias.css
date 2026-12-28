@@ -1,0 +1,38 @@
+/* Cobros → Insignia de año completado (usa las tarjetas .rm y ventanas .dm) */
+.ins-falta { margin-top: 14px; font-size: 13px; }
+.ins-falta summary { cursor: pointer; font-weight: 600; padding: 8px 0; }
+.ins-falta ul { list-style: none; padding: 0; margin: 4px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 6px; }
+.ins-falta li { border: 1px solid var(--rm-borde); border-radius: 4px; padding: 8px 10px; }
+.ins-falta li span { display: block; font-size: 11.5px; color: var(--rm-suave); }
+.dm-ventana.ins-ventana { max-width: 780px; width: 100%; color: var(--rm-texto); }
+.ins-cols { display: grid; grid-template-columns: 270px minmax(0, 1fr); gap: 20px; align-items: start; }
+.ins-sonido { position: absolute; left: 50%; bottom: 8px; transform: translateX(-50%); display: inline-flex; align-items: center; gap: 6px; border: none; border-radius: 4px; padding: 6px 10px; background: rgba(8, 22, 66, .75); color: #fff; font: 600 12px var(--letra-texto); cursor: pointer; white-space: nowrap; }
+.ins-vista { position: relative; aspect-ratio: 9 / 16; border-radius: 6px; overflow: hidden; background: #0B1F5C; }
+.ins-vista video, .ins-vista img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ins-carga { height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; color: #fff; font: 600 14px var(--letra-texto); text-align: center; padding: 16px; }
+.ins-barra { width: 70%; height: 6px; border-radius: 3px; background: rgba(255, 255, 255, .2); overflow: hidden; }
+.ins-barra i { display: block; height: 100%; background: #FF6A0F; }
+.ins-datos { display: grid; gap: 8px; }
+.ins-datos .mk-lab { margin: 4px 0 0; }
+.ins-campo { width: 100%; box-sizing: border-box; border: 1px solid var(--rm-borde); border-radius: 4px; padding: 10px 12px; font: 600 16px var(--letra-texto); background: var(--rm-sup); color: var(--rm-texto); }
+.ins-msg { margin: 0; max-height: 170px; overflow-y: auto; }
+.ins-aviso { font-size: 13px; }
+.ins-datos .dm-btn:disabled { opacity: .5; cursor: default; }
+.ins-datos .dm-nota a { color: #D9641E; font-weight: 600; }
+@media (max-width: 700px) {
+  /* Cada alumno como tarjeta: nombre y botón a la vista sin deslizar */
+  .ins-tabla thead { display: none; }
+  .ins-tabla, .ins-tabla tbody { display: block; min-width: 0; }
+  .ins-tabla tr { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; align-items: center; padding: 12px; border-bottom: 1px solid var(--rm-borde); }
+  .ins-tabla tr:last-child { border-bottom: none; }
+  .ins-tabla td { display: block; padding: 0; border: none; }
+  .ins-tabla td:nth-child(2) { grid-column: 1; }
+  .ins-tabla td:nth-child(3) { grid-column: 2; grid-row: 1; }
+  .ins-tabla td:nth-child(4) { grid-column: 1 / -1; }
+  .ins-tabla td:nth-child(4) .dm-btn { width: 100%; min-height: 44px; justify-content: center; font-size: 13px; }
+  .ins-cols { grid-template-columns: 1fr; }
+  .ins-vista { width: min(200px, 60%); margin: 0 auto; }
+  /* El botón de enviar siempre a la vista, sin tener que bajar */
+  .ins-datos .dm-acciones { position: sticky; bottom: -20px; padding: 10px 0; background: var(--rm-sup); }
+  .ins-datos .dm-acciones .dm-btn { flex: 1; min-height: 44px; justify-content: center; }
+}

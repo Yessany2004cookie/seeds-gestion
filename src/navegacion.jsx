@@ -31,6 +31,7 @@ export const DESCRIPCIONES = {
   recordatorios: "Mande recordatorios de pago por WhatsApp a los padres que tienen cobros pendientes.",
   materiales: "Venda libros y materiales, lleve lo que costó, lo que se cobró y la ganancia.",
   graduacion: "Organice los cobros y gastos de la graduación: conceptos, abonos de cada alumno y fondo del evento.",
+  insignias: "Mini video de felicitación para las familias que terminaron el año sin deber, listo para WhatsApp.",
   alertas: "Vea de un vistazo quién debe, qué gastos faltan por registrar y lo que necesita atención este mes.",
   finanzas: "Registre gastos, pagos de planilla, deudas y cuentas por pagar, y revise la caja del mes.",
   ingresos: "Anote el dinero que entra fuera de las mensualidades: donaciones, alquileres, cursos y otros.",
